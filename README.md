@@ -1,6 +1,6 @@
 # Qing
 
-「轻籁」全栈项目：Vue 3 + TypeScript + Vite 前端，Spring Boot + PostgreSQL 后端。当前目标是保持极简并确保整条链路真实可运行。
+「轻籁」全栈项目：Vue 3 + TypeScript + Vite 前端，Spring Boot + PostgreSQL 后端，另有 Kotlin Android 移动端。当前目标是保持极简并确保整条链路真实可运行。
 
 ## 目录结构
 
@@ -10,7 +10,8 @@ qing/
 ├── AGENTS.md
 └── app/
     ├── backend/    # Maven 工程，包名 com.gemform.qing，端口 8080
-    └── frontend/   # Vue 3 + TS + Vite，pnpm 管理，开发端口 5173
+    ├── frontend/   # Vue 3 + TS + Vite，pnpm 管理，开发端口 5173
+    └── android/    # Kotlin Android 移动端，Gradle 构建，模块 :app
 ```
 
 ## 环境要求
@@ -18,6 +19,7 @@ qing/
 - JDK 25、Maven 3.6.3
 - Node.js 25、pnpm 12
 - PostgreSQL 18（本机 5432 端口）
+- Android SDK + Gradle（移动端构建）
 
 ## 数据库
 
@@ -80,6 +82,17 @@ pnpm dev
 ```powershell
 pnpm build
 ```
+
+## 构建 Android
+
+移动端是 `app/android` 下的 Kotlin Android 工程（包名 `com.gemform.qing`），Windows 下直接使用 `gradle` 命令：
+
+```powershell
+cd app/android
+gradle :app:assembleRelease
+```
+
+发布 APK 默认输出在 `app/build/outputs/apk/release/`。日常开发可用 `gradle :app:assembleDebug` 构建调试包，`gradle clean` 清理构建产物。
 
 ## 一键启动（start.ps1）
 

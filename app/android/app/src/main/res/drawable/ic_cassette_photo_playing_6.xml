@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="128dp"
+    android:viewportWidth="192"
+    android:viewportHeight="128">
+
+    <!-- 裁剪空白：把内容平移到原点（偏移 24,16） -->
+    <group
+        android:name="crop"
+        android:translateX="-24"
+        android:translateY="-14">
+        <!-- 整图旋转180度（绕画布中心 120,80） -->
+        <group
+            android:name="root_rot"
+            android:pivotX="120"
+            android:pivotY="80"
+            android:rotation="180">
+            <!-- 透明外壳（浅灰塑料；非凹槽一侧收矮: y=20~144，高度124，底部不动） -->
+            <path
+                android:fillColor="#D7DBE0"
+                android:pathData="M37,19 H203 A12,12 0 0 1 215,31 V133 A12,12 0 0 1 203,145 H37 A12,12 0 0 1 25,133 V31 A12,12 0 0 1 37,19 Z"
+                android:strokeWidth="2"
+                android:strokeColor="@color/disc_playing_color_6" />
+
+            <!-- 四角螺丝（贴角落） -->
+            <path
+                android:fillColor="#8A9099"
+                android:pathData="M30.4,28 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+            <path
+                android:fillColor="#8A9099"
+                android:pathData="M204.4,28 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+            <path
+                android:fillColor="#8A9099"
+                android:pathData="M30.4,136 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+            <path
+                android:fillColor="#8A9099"
+                android:pathData="M204.4,136 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+
+            <!-- 窗口（米色；无圆角，顶部两角斜切：与水平夹角30°、与垂直夹角60°，水平边10/垂直边5.77，底部两角直角；左右各加宽3: x=32~208） -->
+            <path
+                android:fillColor="@color/disc_playing_color_6"
+                android:pathData="M42,31 H198 L208,36.77 V111 H32 V36.77 Z" />
+
+            <!-- 两根黑线（拆成左右两条path: 左线随左环慢启动t^1.5、右线线性；底端固定(y=111)平头，顶端贴各自黑环边缘并切掉外侧顶角） -->
+            <path
+                android:name="tape_line_left"
+                android:fillColor="#15171F"
+                android:pathData="M36.56,110.58 L49.28,68.14 L52.03,60.98 L53.00,60.00 L53.57,60.17 L51.72,68.86 L39.44,111.42 Z" />
+            <path
+                android:name="tape_line_right"
+                android:fillColor="#15171F"
+                android:pathData="M203.44,110.58 L190.94,68.08 L188.08,60.94 L187.00,60.00 L186.33,60.20 L188.06,68.92 L200.56,111.42 Z" />
+
+            <!-- 左卷轴（五层同心环 + 中心黑圆 + 圆周六白辐条，随窗口扩大已放大，旋转） -->
+            <group
+                android:name="reel_left"
+                android:pivotX="82"
+                android:pivotY="71">
+                <!-- 1.最外黑色圆环（可形变：初始r=32，随播放慢启动减小(t^1.5)到卷轴芯r=22(视觉归零)） -->
+                <path
+                    android:name="ring_left"
+                    android:fillColor="#15171F"
+                    android:pathData="M82.00,39.00 C99.67,39.00 114.00,53.33 114.00,71.00 C114.00,88.67 99.67,103.00 82.00,103.00 C64.33,103.00 50.00,88.67 50.00,71.00 C50.00,53.33 64.33,39.00 82.00,39.00 Z" />
+                <!-- 2.白色圆环 -->
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M60,71 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0 Z" />
+                <!-- 3.灰色圆环 -->
+                <path
+                    android:fillColor="#C9CDD4"
+                    android:pathData="M62,71 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 Z" />
+                <!-- 4.白色圆环(已删除,被放大的中心黑圆覆盖) -->
+                <!-- 5.最里面黑色圆(r=13) -->
+                <path
+                    android:fillColor="#15171F"
+                    android:pathData="M69,71 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
+                <!-- 6.圆周上六根辐条(暗灰色,指向圆心) -->
+                <path
+                    android:strokeColor="#C9CDD4"
+                    android:strokeWidth="3.2"
+                    android:fillColor="#00000000"
+                    android:pathData="M95.000,71.000 L91.750,71.000 M88.500,82.258 L86.875,79.444 M75.500,82.258 L77.125,79.444 M69.000,71.000 L72.250,71.000 M75.500,59.742 L77.125,62.556 M88.500,59.742 L86.875,62.556"
+                    android:strokeLineCap="round" />
+            </group>
+
+            <!-- 右卷轴（五层同心环 + 中心黑圆 + 圆周六白辐条，放大，旋转） -->
+            <group
+                android:name="reel_right"
+                android:pivotX="158"
+                android:pivotY="71">
+                <!-- 1.最外黑色圆环（可形变：初始r=32，随播放增大到36） -->
+                <path
+                    android:name="ring_right"
+                    android:fillColor="#15171F"
+                    android:pathData="M158.00,39.00 C175.67,39.00 190.00,53.33 190.00,71.00 C190.00,88.67 175.67,103.00 158.00,103.00 C140.33,103.00 126.00,88.67 126.00,71.00 C126.00,53.33 140.33,39.00 158.00,39.00 Z" />
+                <!-- 2.白色圆环 -->
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M136,71 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0 Z" />
+                <!-- 3.灰色圆环 -->
+                <path
+                    android:fillColor="#C9CDD4"
+                    android:pathData="M138,71 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 Z" />
+                <!-- 4.白色圆环(已删除) -->
+                <!-- 5.最里面黑色圆(r=13) -->
+                <path
+                    android:fillColor="#15171F"
+                    android:pathData="M145,71 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
+                <!-- 6.圆周上六根辐条(暗灰色,指向圆心) -->
+                <path
+                    android:strokeColor="#C9CDD4"
+                    android:strokeWidth="3.2"
+                    android:fillColor="#00000000"
+                    android:pathData="M171.000,71.000 L167.750,71.000 M164.500,82.258 L162.875,79.444 M151.500,82.258 L153.125,79.444 M145.000,71.000 L148.250,71.000 M151.500,59.742 L153.125,62.556 M164.500,59.742 L162.875,62.556"
+                    android:strokeLineCap="round" />
+            </group>
+
+            <!-- 底部走带机构 -->
+            <!-- 左转轮（同心圆 + 6 根均分辐条） -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M40,130 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z"
+                android:strokeWidth="1.5"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M44,130 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z"
+                android:strokeWidth="1.5"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#00000000"
+                android:strokeWidth="1.5"
+                android:pathData="M52.00,130.00 L56.00,130.00 M50.00,133.46 L52.00,136.93 M46.00,133.46 L44.00,136.93 M44.00,130.00 L40.00,130.00 M46.00,126.54 L44.00,123.07 M50.00,126.54 L52.00,123.07"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M46.2,130 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 Z" />
+            <!-- 右转轮（同心圆 + 6 根均分辐条） -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M184,130 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z"
+                android:strokeWidth="1.5"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M188,130 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z"
+                android:strokeWidth="1.5"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#00000000"
+                android:strokeWidth="1.5"
+                android:pathData="M196.00,130.00 L200.00,130.00 M194.00,133.46 L196.00,136.93 M190.00,133.46 L188.00,136.93 M188.00,130.00 L184.00,130.00 M190.00,126.54 L188.00,123.07 M194.00,126.54 L196.00,123.07"
+                android:strokeColor="#EDEFF3" />
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M190.2,130 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 Z" />
+            <!-- 底部中央凹槽（磁头/压带毛毡位，已加回：此前误删） -->
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M108,130 L132,130 L134,144 L106,144 Z"
+                android:strokeWidth="1"
+                android:strokeColor="#3A3D47" />
+            <!-- 压带毛毡垫 -->
+            <path
+                android:fillColor="#B5654A"
+                android:pathData="M114,136 H126 V141 H114 Z" />
+            <path
+                android:fillColor="#00000000"
+                android:strokeWidth="1"
+                android:pathData="M120,136 V141"
+                android:strokeColor="#7A4636" />
+            <!-- 凹槽上方的螺丝钉（在梯形线框包围内、凹槽之外，已上移） -->
+            <path
+                android:fillColor="#8A9099"
+                android:pathData="M117.2,123 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0 Z" />
+            <!-- 凹槽左右两侧的小圆孔（在凹槽外，上边与凹槽上边平齐） -->
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M92,132.5 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M140,132.5 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+            <!-- 外侧小圆孔（向中心多移、向上少移） -->
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M76,135 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+            <path
+                android:fillColor="#15171F"
+                android:pathData="M156,135 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+
+            <!-- 底部梯形线框（两侧斜边+顶边，不含底边；斜边略斜于凹槽、顶边与贴纸留空） -->
+            <path
+                android:fillColor="#00000000"
+                android:strokeWidth="1.5"
+                android:pathData="M60,145 L68,117 L172,117 L180,145"
+                android:strokeLineCap="round"
+                android:strokeColor="@color/disc_playing_color_6"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

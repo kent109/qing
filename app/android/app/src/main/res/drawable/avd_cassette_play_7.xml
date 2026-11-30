@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_cassette_photo_playing_7">
+
+    <target
+        android:name="reel_left"
+        android:animation="@animator/anim_rotate_reel" />
+
+    <target
+        android:name="reel_right"
+        android:animation="@animator/anim_rotate_reel" />
+
+    <!-- 缠带：左盘（黑环）缩到卷轴芯(r=22)、右盘增大到36，两者均在第60秒整完成收尾、看着同步（切歌start()复位） -->
+    <target
+        android:name="ring_left"
+        android:animation="@animator/anim_reel_ring_shrink" />
+
+    <target
+        android:name="ring_right"
+        android:animation="@animator/anim_reel_ring_grow" />
+
+    <!-- 黑线顶端跟随黑环边缘同步平移（含切角）；左右拆开: 左线慢启动随左环、右线线性随右环 -->
+    <target
+        android:name="tape_line_left"
+        android:animation="@animator/anim_reel_lines_left" />
+
+    <target
+        android:name="tape_line_right"
+        android:animation="@animator/anim_reel_lines_right" />
+
+</animated-vector>

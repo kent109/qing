@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material Design 3 Dark Color Scheme -->
+    <color name="primary">#D0BCFF</color>
+    <color name="onPrimary">#371E73</color>
+    <color name="primaryContainer">#4F378B</color>
+    <color name="onPrimaryContainer">#EADDFF</color>
+
+    <color name="secondary">#CCC2DC</color>
+    <color name="onSecondary">#332D41</color>
+    <color name="secondaryContainer">#4A4458</color>
+    <color name="onSecondaryContainer">#E8DEF8</color>
+
+    <color name="tertiary">#EFB8C8</color>
+    <color name="onTertiary">#492532</color>
+    <color name="tertiaryContainer">#633B48</color>
+    <color name="onTertiaryContainer">#FFD8E4</color>
+
+    <color name="error">#FF5252</color>
+    <color name="onError">#690005</color>
+    <color name="errorContainer">#93000A</color>
+    <color name="onErrorContainer">#FFDAD6</color>
+
+    <color name="danger_text">@android:color/holo_red_dark</color>
+
+    <color name="background">#1C1B1F</color>
+    <color name="onBackground">#E6E1E5</color>
+
+    <color name="surface">#1C1B1F</color>
+    <color name="onSurface">#E6E1E5</color>
+    <color name="surfaceVariant">#49454F</color>
+    <color name="onSurfaceVariant">#CAC4D0</color>
+    <!-- 悬浮面板背景：BottomSheetDialog / AlertDialog / 底部播放条 -->
+    <color name="surface_panel">#2D2D2D</color>
+    <!-- 多选底部面板：夜间保持 surface_panel 原色 -->
+    <color name="multi_select_panel_bg">@color/surface_panel</color>
+    <!-- 列表项背景 -->
+    <!-- RecyclerView 列表项背景 -->
+    <color name="recycler_item_bg">#262626</color>
+    <!-- 设置页 item 背景：分组卡片 + 行 bg_preference_* -->
+    <color name="settings_item_bg">#262626</color>
+
+    <!-- 通知栏/锁屏封面占位图（夜间）：底色 + 中间音符图标 -->
+    <color name="art_placeholder_bg">#4F4F4F</color>
+    <color name="art_placeholder_icon">#c2c2c2</color>
+
+    <!-- 不支持播放格式的角标背景（夜间） -->
+    <color name="songUnsupportedBg">#2E2E2E</color>
+    <!-- 不支持播放格式的角标文字（夜间） -->
+    <color name="songUnsupportedLabelText">#EF5350</color>
+
+    <color name="outline">#938F99</color>
+    <color name="outlineVariant">#49454F</color>
+
+    <color name="scrim">#000000</color>
+    <color name="inverseSurface">#E6E1E5</color>
+    <color name="inverseOnSurface">#313033</color>
+    <color name="inversePrimary">#6750A4</color>
+
+    <!-- Icon colors for day/night mode -->
+    <color name="icon_color">#E6E1E5</color>
+    <!-- 排序弹窗颜色 - 夜间模式 -->
+    <color name="popup_background">#2d2d2d</color>
+    <color name="text_primary">#e0e0e0</color>
+
+    <color name="divider_color">#33ffffff</color>
+
+    <color name="disc_color_ring">#ff000000</color>
+    <color name="disc_color_outer">#ff000000</color>
+    <color name="disc_color_inner">#FFE6E1E5</color>
+
+    <color name="divider">#080808</color>
+
+    <color name="quality_sq">#FFD700</color>   <!-- 金色 -->
+    <color name="import_playlist">#78C57C</color>
+
+    <color name="highlight_color">@android:color/holo_red_dark</color>
+
+    <!-- 歌词控件颜色 - 夜间模式 -->
+    <color name="lrc_normal_row">@color/onSurface</color>    <!-- 默认行颜色 -->
+    <color name="lrc_select_line">#D0BCFF</color>            <!-- 选中行颜色 -->
+    <color name="lrc_highlight_row">#D0BCFF</color>          <!-- 高亮行颜色 -->
+    <color name="lrc_time_text">#CAC4D0</color>              <!-- 时间文字颜色 -->
+    <color name="lrc_try_select_row">#55D0BCFF</color>       <!-- 尝试选中行颜色 -->
+
+    <!-- 唱片播放状态环形颜色（7种高亮色 - 夜间模式） -->
+    <color name="disc_playing_color_1">#FFBA1818</color>
+    <color name="disc_playing_color_2">#FFD96C00</color>
+    <color name="disc_playing_color_3">#FFD1BC0C</color>
+    <color name="disc_playing_color_4">#FF0ABE11</color>
+    <color name="disc_playing_color_5">#FF05ACBC</color>
+    <color name="disc_playing_color_6">#FF295CDA</color>
+    <color name="disc_playing_color_7">#FFA020DC</color>
+    <!-- 弹窗面板底色：取自原生 MaterialAlertDialog 夜间实测采样，勿再公式合成 -->
+    <color name="dialog_panel_color_default">#FF2F2C36</color>
+    <color name="dialog_panel_color_1">#FF2C1A1E</color>
+    <color name="dialog_panel_color_2">#FF30231B</color>
+    <color name="dialog_panel_color_3">#FF2F2C1C</color>
+    <color name="dialog_panel_color_4">#FF1A2C1D</color>
+    <color name="dialog_panel_color_5">#FF192A2F</color>
+    <color name="dialog_panel_color_6">#FF1D2132</color>
+    <color name="dialog_panel_color_7">#FF291B33</color>
+    <!-- 弹窗列表条目底色：面板色(dialog_panel_color_*)朝白提亮 10% -->
+    <color name="dialog_item_color_default">#FF44414A</color>
+    <color name="dialog_item_color_1">#FF413135</color>
+    <color name="dialog_item_color_2">#FF453932</color>
+    <color name="dialog_item_color_3">#FF444133</color>
+    <color name="dialog_item_color_4">#FF314134</color>
+    <color name="dialog_item_color_5">#FF303F44</color>
+    <color name="dialog_item_color_6">#FF343747</color>
+    <color name="dialog_item_color_7">#FF3E3247</color>
+
+    <!-- 超链接颜色 -->
+    <color name="privacy_link_color">#FF295CDA</color>
+</resources>

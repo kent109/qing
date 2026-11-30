@@ -2,9 +2,10 @@
 
 ## 项目约定
 
-- 「轻籁」项目，前后端目录严格分开：后端 `app/backend`，前端 `app/frontend`。
+- 「轻籁」项目，目录严格分开：后端 `app/backend`，前端 `app/frontend`，移动端 `app/android`。
 - 后端：Spring Boot 4.1.2 + Java 25，Maven 3.6.3，包名 `com.gemform.qing`，artifactId `qing`，端口 8080。架构为`spring-boot-starter-webmvc` + `spring-boot-starter-data-jpa` + PostgreSQL 驱动。
 - 前端：Vue 3.5 + TypeScript + Vite 7，pnpm 管理，不引入 UI 组件库，样式手写。
+- 移动端：Kotlin Android 工程（Gradle），包名 `com.gemform.qing`，模块 `:app`；Windows 下直接用 `gradle` 命令，不用 `./gradlew`。
 - 数据库只配 PostgreSQL（本机 5432），库名 `qing`，密码只从 `POSTGRES_PASSWORD` 环境变量读取，不写进仓库。不引入其他中间件。
 
 ## 启动
@@ -17,6 +18,9 @@ java -jar target/qing-0.0.1-SNAPSHOT.jar
 # 前端（app/frontend）
 pnpm install
 pnpm dev
+
+# 移动端（app/android）
+gradle :app:assembleRelease
 ```
 
 - 前端 http://localhost:5173，`/api` 由 Vite 代理到 http://localhost:8080。

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 背景轨道 - 使用主题颜色 -->
+    <item
+        android:id="@android:id/background"
+        android:top="5dp"
+        android:bottom="5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="?attr/colorSurfaceVariant" />
+        </shape>
+    </item>
+
+    <!-- 缓冲进度 -->
+    <item
+        android:id="@android:id/secondaryProgress"
+        android:top="5dp"
+        android:bottom="5dp">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="2dp" />
+                <solid android:color="@color/onSurfaceVariant" />
+            </shape>
+        </clip>
+    </item>
+
+    <!-- 播放进度 -->
+    <item
+        android:id="@android:id/progress"
+        android:top="5dp"
+        android:bottom="5dp">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="2dp" />
+                <solid android:color="@color/onSurfaceVariant" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
