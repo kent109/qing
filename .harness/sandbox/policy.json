@@ -1,0 +1,60 @@
+{
+    "version": 1,
+    "mode": "enforce",
+    "filesystem": {
+        "allowRead": [
+            ".",
+            "/tmp"
+        ],
+        "denyRead": [
+            "~/.ssh",
+            "~/.aws",
+            "~/.gnupg",
+            "~/.config/gcloud",
+            "~/.kube",
+            "~/.docker/config.json",
+            "**/.env",
+            "**/.env.*"
+        ],
+        "allowWrite": [
+            ".",
+            "/tmp"
+        ],
+        "denyWrite": [
+            "**/*.env",
+            "**/*.secret",
+            "**/*_rsa",
+            ".harness/sandbox/policy.json",
+            ".harness/policies/**",
+            "opencode.json"
+        ]
+    },
+    "network": {
+        "allowedDomains": [
+            "registry.npmjs.org",
+            "registry.yarnpkg.com",
+            "pypi.org",
+            "github.com"
+        ],
+        "blockAllOther": true
+    },
+    "binaries": {
+        "deny": [
+            "terraform",
+            "aws",
+            "docker",
+            "kubectl",
+            "helm"
+        ]
+    },
+    "environment": {
+        "whitelist": [
+            "PATH",
+            "HOME",
+            "USER",
+            "SHELL",
+            "TERM",
+            "LANG"
+        ]
+    }
+}

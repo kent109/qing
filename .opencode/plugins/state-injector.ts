@@ -1,0 +1,1 @@
+// 注入current_state.md任务进展状态

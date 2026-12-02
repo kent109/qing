@@ -1,0 +1,18 @@
+{
+    "permissions": {
+        "bash": {
+            "*": "ask",
+            "git *": "allow",
+            "npm *": "allow",
+            "rm *": "deny",
+            "curl *": "deny"
+        }
+    },
+    "mcps": {},
+    "instructions": [
+        ".harness/specs/code_spec.md",
+        ".harness/specs/test_spec.md",
+        ".harness/configs/branch_guard_config.json",
+        ".harness/policies/branch_guard.md"
+    ]
+}

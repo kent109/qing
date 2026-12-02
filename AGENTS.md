@@ -39,7 +39,8 @@ Harness 工程化配置与产物目录：
 
 - `agents/`：各角色定义，含 planner（需求规划）、coder（编码实现）、reviewer（代码检视）、verifier（测试验证），并标明各自可读写的范围。
 - `configs/`：存放机器可读的配置项。
-- `rules/`：常驻注入的安全红线，只放“不能做”的操作。
+- `sandbox/`：沙箱控制平面，OS 级隔离。
+- `policies/`：扩展的、程序化规则。
 - `hooks/`：任务生命周期钩子，`pre_tool.py` 在工具调用前做危险模式检查，`post_task.py` 在任务完成后自动构建、测试、归档并更新状态。
 - `scripts/`：可执行脚本，含编译、测试、需求/修复文档结构校验，以及带超时与资源限制的沙箱入口。
 - `skills/`：技能说明，如 `bug-analysis`（问题定位与解决）、`requirement-writing`（需求文档编写）。
@@ -47,3 +48,10 @@ Harness 工程化配置与产物目录：
 - `sessions/current_state.md`：轻量状态指针（已完成 / 进行中 / 待完成 / 阻塞点），由 hook 覆盖写入而非追加。
 - `deliverables/`：放置 Harness 交付物；`features/`、`bugfixes/` 分别存放功能需求与缺陷修复相关的文档及测试报告。
 - `_archive/`：Harness 交付物的归档目录，自动将 `.harness/deliverables/` 中对应的需求文档、修复文档、测试报告移入，用来按需回顾已完成的工作。
+
+## 项目 Harness 导航
+
+- 进入任何需求或 bugfix 任务前，**必须先读取** `.harness/agents/planner.md`。
+- 写代码前，读取 `.harness/specs/code_spec.md`。
+- 交付前，读取 `.harness/specs/test_spec.md`，并确保 `scripts/validate_doc.py` 通过。
+- 涉及 git 操作时，遵守 `.harness/policies/branch_guard.md` 中的决策表。

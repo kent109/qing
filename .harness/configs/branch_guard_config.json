@@ -1,0 +1,45 @@
+{
+    "roles": {
+        "production": [
+            "main",
+            "master"
+        ],
+        "preview": [
+            "staging",
+            "preview/*"
+        ],
+        "archive": [
+            "release/*",
+            "archive/*"
+        ],
+        "integration": [
+            "develop"
+        ]
+    },
+    "featurePatterns": [
+        "feat/*",
+        "fix/*",
+        "chore/*"
+    ],
+    "deny": {
+        "push": [
+            "production",
+            "preview",
+            "archive"
+        ],
+        "forcePush": [
+            "production",
+            "preview",
+            "archive",
+            "integration"
+        ],
+        "deleteBranch": [
+            "production",
+            "archive"
+        ]
+    },
+    "audit": {
+        "enabled": true,
+        "path": "/var/tmp/harness-git-guard/events.ndjson"
+    }
+}
