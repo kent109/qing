@@ -14,5 +14,23 @@
         ".harness/specs/test_spec.md",
         ".harness/configs/branch_guard_config.json",
         ".harness/policies/branch_guard.md"
+    ],
+    "plugins": [
+        {
+            "package": "./.opencode/plugins/state-injector",
+            "options": {}
+        },
+        {
+            "package": "./.opencode/plugins/sandbox-bridge",
+            "options": {}
+        },
+        {
+            "package": "./.opencode/plugins/metrics-gate",
+            "options": {}
+        },
+        {
+            "package": "./.opencode/plugins/pre-tool-gate",
+            "options": {}
+        }
     ]
 }

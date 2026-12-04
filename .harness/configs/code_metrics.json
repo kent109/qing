@@ -1,6 +1,8 @@
 {
     "max_class_methods": 15,
-    "max_class_loc": 300,
-    "impact_warn_at": 50000,
-    "impact_block_at": 200000
+    "max_class_effective_loc": 300,
+    "max_function_loc": 50,
+    "max_cyclomatic_complexity": 10,
+    "max_top_level_units_per_file": 20,
+    "forwarding_method_ratio_block": 0.6
 }
