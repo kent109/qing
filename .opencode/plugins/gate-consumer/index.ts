@@ -1,0 +1,43 @@
+// .opencode/plugins/gate-consumer/index.ts
+
+// 门禁消费插件：拦截门禁脚本命令并同步执行，通过后把原命令替换为无操作，避免二次执行
+
+// @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
+import { spawnSync } from "node:child_process";
+
+type ToolHookInput = { tool: string; sessionID: string; callID: string };
+type BeforeOutput = { args: Record<string, any> };
+
+const GATED_SCRIPTS = [
+    { pattern: /review_gate\.py/, name: "reviewGate" },
+    { pattern: /test_gate\.py/, name: "testGate" },
+    { pattern: /build_debug\.py/, name: "buildGate" },
+];
+
+export default async function GateConsumer() {
+    return {
+        "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
+            if (input.tool !== "bash") return;
+            const cmd = output.args?.command ?? "";
+
+            const gated = GATED_SCRIPTS.find((g) => g.pattern.test(cmd));
+            if (!gated) return;
+
+            // 在钩子内同步执行门禁脚本
+            const r = spawnSync("bash", ["-lc", cmd], {
+                cwd: process.cwd(),
+                encoding: "utf-8",
+            });
+
+            if (r.status !== 0) {
+                const detail = (r.stdout || "") + (r.stderr || "");
+                throw new Error(
+                    `${gated.name} 未通过，执行已阻断:\n${detail.slice(-2000)}`
+                );
+            }
+
+            // 门禁通过：把原始命令替换为无操作，避免脚本被二次执行
+            output.args.command = "true";
+        },
+    };
+}

@@ -1,0 +1,47 @@
+
+---
+
+### 📐 `.harness/specs/review_spec.md`
+
+```markdown
+# review_spec — 代码审查规则与判定标准
+
+## 职责边界
+
+本规范定义 `reviewer` 和 `review_gate.py` 的审查规则。
+**不包含测试执行规则**——测试由 `test_spec.md` 和 `test_gate.py` 负责。
+
+## 机械规则（`review_gate.py --phase mechanical` 执行）
+
+| 规则 ID | 检查内容 | 严重级别 | 判定方式 |
+|---|---|---|---|
+| `SCOPE-OUT-OF-BOUNDS` | 变更文件超出需求文档“范围”声明的路径 | P1 | 路径前缀匹配 |
+| `SECURITY-CHECK-REMOVED` | 删除含 `hasPermission(` / `if (!` / `validate(` / `authenticate(` 的行 | P0 | diff 行级匹配 |
+| `DEBUG-OUTPUT` | 新增 `console.log` / `System.out.print` / `print(` / `debugger` | P1 | AST 或行匹配 |
+| `TODO-FIXME` | 新增 `TODO` / `FIXME` / `XXX` 且无关联 issue 编号 | P2 | 行匹配 |
+| `EMPTY-CATCH` | 新增空 `catch` / `except` 块 | P0 | AST |
+| `EVAL-EXEC` | 新增 `eval(` / `exec(` | P0 | AST / 行匹配 |
+| `ANY-CAST`（TypeScript） | 新增 `as any` | P1 | AST |
+
+机械规则命中 `P0` 或 `P1` → `mechanicalVerdict = fail`；仅 `P2` → `pass`（记录不阻断）。
+
+## 语义规则（`reviewer` 执行）
+
+| 规则 ID | 检查内容 | 严重级别 |
+|---|---|---|
+| `LOGIC-UNREACHABLE-BRANCH` | 不可达分支、恒真/恒假条件 | P0 |
+| `REQUIREMENT-DEVIATION` | 实现偏离验收标准的核心行为 | P0 |
+| `SILENT-FAILURE` | 吞异常且无日志/无回退 | P1 |
+| `DESIGN-BOUNDARY` | 跨层依赖、模块职责越界 | P1 |
+| `AI-SLOP-FABRICATION` | 注释/文档声称的行为与代码不符 | P1 |
+| `AI-SLOP-NOISE` | 叙述性注释、过度防御性检查、占位符文本 | P2 |
+| `DRY-VIOLATION` | 同一逻辑在多处重复且可合并 | P2 |
+
+语义规则命中 `P0` 或 `P1` → `semanticVerdict = fail`；仅 `P2` → `pass`。
+
+## 最终判定
+
+`reviewGate = passed` **当且仅当**：
+- `mechanicalVerdict == pass` **且** `semanticVerdict == pass`
+
+任一为 `fail` → `reviewGate = failed`，写入 `pending_review_failure.md`。

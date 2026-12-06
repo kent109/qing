@@ -1,0 +1,73 @@
+{
+    "stages": [
+        {
+            "name": "backend",
+            "cwd": "app/backend",
+            "defaultCmd": [
+                "mvn",
+                "test",
+                "--no-daemon"
+            ],
+            "scopedCmd": [
+                "mvn",
+                "test",
+                "-Dtest=",
+                "{SELECTOR}",
+                "--no-daemon"
+            ],
+            "selectorMode": "class",
+            "timeout": 600,
+            "testSources": [
+                "src/test/**/*.java",
+                "src/test/**/*.kt"
+            ],
+            "changeRoots": [
+                "src/main/**",
+                "src/test/**"
+            ]
+        },
+        {
+            "name": "frontend",
+            "cwd": "app/frontend",
+            "defaultCmd": [
+                "npm",
+                "test",
+                "--",
+                "--run"
+            ],
+            "scopedCmd": [
+                "npx",
+                "vitest",
+                "related",
+                "{CHANGED_FILES}"
+            ],
+            "selectorMode": "files",
+            "timeout": 300,
+            "testSources": [
+                "src/**/*.test.ts",
+                "src/**/*.spec.ts"
+            ],
+            "changeRoots": [
+                "src/**"
+            ]
+        },
+        {
+            "name": "android",
+            "cwd": "app/android",
+            "defaultCmd": [
+                "./gradlew",
+                ":app:testDebugUnitTest",
+                "--no-daemon"
+            ],
+            "scopedCmd": null,
+            "selectorMode": "none",
+            "timeout": 600,
+            "testSources": [
+                "app/src/test/**/*.kt"
+            ],
+            "changeRoots": [
+                "app/src/**"
+            ]
+        }
+    ]
+}

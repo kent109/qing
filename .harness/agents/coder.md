@@ -1,6 +1,7 @@
 ---
 description: 实现已批准需求文档中的编码任务。只写 app/，不碰规范、策略和部署。
 mode: subagent
+steps: 50   # 硬性限制：本次编码任务最多 50 轮工具调用
 model: GLM-5.4
 temperature: 0.1
 permissions:

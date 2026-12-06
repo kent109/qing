@@ -12,6 +12,7 @@ pre_tool.py — shell 命令准入规则引擎
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shlex
@@ -178,10 +179,23 @@ def check_git_operation(tokens: list[str], guard: dict) -> tuple[str, str] | Non
 
     return None
 
+# 循环检测：简单内存存储，记录同一命令在同一 cwd 下的执行次数，超过阈值则判定为循环
+COMMAND_HISTORY = {}  # 简单内存存储，会话级
+LOOP_THRESHOLD = 3     # 同一命令重复 3 次即判定为循环
+
+def detect_loop(command: str, cwd: str) -> bool:
+    # 使用 cwd + command 的哈希作为唯一标识
+    key = hashlib.sha256(f"{cwd}::{command}".encode()).hexdigest()
+    count = COMMAND_HISTORY.get(key, 0) + 1
+    COMMAND_HISTORY[key] = count
+    return count >= LOOP_THRESHOLD
 
 def decide(command: str, policy: dict, guard: dict) -> tuple[str, list[str]]:
     reasons: list[str] = []
     decision = "allow"
+
+    if detect_loop(command, str(Path.cwd())):
+        return "deny", [f"检测到循环模式：命令 '{command[:50]}...' 在近期已重复执行 {LOOP_THRESHOLD} 次，疑似陷入无效循环，已阻断。"]
 
     for segment in split_pipeline(command):
         tokens = tokenize(segment)

@@ -15,6 +15,23 @@
         ".harness/configs/branch_guard_config.json",
         ".harness/policies/branch_guard.md"
     ],
+    "session": {
+        "retry": {
+            "maxAttempts": 5
+        }
+    },
+    "agent": {
+        "build": {
+            "permission": {
+                "task": {
+                    "*": "deny",
+                    "reviewer": "allow",
+                    "verifier": "allow",
+                    "coder": "allow"
+                }
+            }
+        }
+    },
     "plugins": [
         {
             "package": "./.opencode/plugins/state-injector",
@@ -31,6 +48,43 @@
         {
             "package": "./.opencode/plugins/pre-tool-gate",
             "options": {}
+        },
+        {
+            "package": "./.opencode/plugins/task-gate",
+            "options": {}
+        },
+        {
+            "package": "./.opencode/plugins/gate-consumer",
+            "options": {}
+        },
+        {
+            "package": "@crystalfluxay/opencode-rate-limiter",
+            "options": {
+                "fallbackMode": "cycle",
+                "fallbackModels": [
+                    {
+                        "providerId": "openai",
+                        "modelId": "gpt-4o"
+                    },
+                    {
+                        "providerId": "anthropic",
+                        "modelId": "claude-sonnet-5-5"
+                    }
+                ],
+                "retryPolicy": {
+                    "maxRetries": 3,
+                    "strategy": "exponential",
+                    "baseDelayMs": 1000
+                }
+            }
+        },
+        {
+            "package": "opencode-auto-resume",
+            "options": {
+                "chunkTimeoutMs": 300000,
+                "maxRetries": 3,
+                "baseBackoffMs": 1000
+            }
         }
     ]
 }

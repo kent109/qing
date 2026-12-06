@@ -1,0 +1,51 @@
+{
+    "artifactRoot": ".harness/build-artifacts",
+    "logDir": ".harness/logs",
+    "continueOnFailure": false,
+    "requireArtifacts": true,
+    "stages": [
+        {
+            "name": "backend",
+            "cwd": "app/backend",
+            "cmd": [
+                "mvn",
+                "clean",
+                "package",
+                "--no-daemon"
+            ],
+            "timeout": 300,
+            "artifacts": [
+                "target/*.jar"
+            ],
+            "hint": "检查 JDK 版本是否匹配（Spring Boot 3.x 需要 JDK 17+）、mvn 缓存是否损坏（可尝试 mvn clean）、依赖是否可解析。"
+        },
+        {
+            "name": "frontend",
+            "cwd": "app/frontend",
+            "cmd": [
+                "npm",
+                "run",
+                "build"
+            ],
+            "timeout": 300,
+            "artifacts": [
+                "dist/**/*"
+            ],
+            "hint": "检查 package.json 的 build 脚本、Node 版本、依赖是否安装。"
+        },
+        {
+            "name": "android",
+            "cwd": "app/android",
+            "cmd": [
+                "./gradlew",
+                ":app:assembleDebug",
+                "--no-daemon"
+            ],
+            "timeout": 600,
+            "artifacts": [
+                "app/build/outputs/apk/debug/*.apk"
+            ],
+            "hint": "检查 JDK 版本、Android SDK 路径、local.properties 中的 sdk.dir，以及 gradle 缓存是否损坏（可尝试 ./gradlew clean）。"
+        }
+    ]
+}

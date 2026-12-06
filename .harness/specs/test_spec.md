@@ -1,1 +1,30 @@
-# 测试规范
+# test_spec — 测试门禁规范
+
+## 判定标准
+
+每个被触发的技术栈只允许四种状态：`passed` / `failed` / `not_run` / `not_applicable`。
+**不允许使用“应该通过”“预计正常”这类模糊描述。** 未运行必须说明原因和剩余风险，不适用必须说明判定依据。
+
+## 后端（Spring Boot）
+
+- 默认命令：`mvn test --no-daemon`
+- 分层要求：单元测试（不连库、不发 HTTP）作为默认门禁；涉及 JPA 查询、事务、Security 切片的场景，`test` 中应包含对应切片测试[reference:6]。
+- 合格标准：命令退出码 0，且测试报告目录存在（`build/test-results/test/`）。
+- 若变更涉及数据库迁移或对外 API 契约，`test_spec` 要求在验收标准中标注为需要集成测试覆盖；若未覆盖，标记 `DATA-GAP`，不自行补测。
+
+## 前端
+
+- 默认命令：`npm test -- --run`
+- 范围选择：若 `test_stages.json` 配置了 `scopedCmd`，使用 `vitest related {CHANGED_FILES}` 或 `jest --findRelatedTests` 只跑受影响的测试。
+- 合格标准：退出码 0，且测试运行器输出中无 failed 用例。
+
+## Android
+
+- 默认命令：`./gradlew :app:testDebugUnitTest --no-daemon`
+- 范围：本地单元测试（`src/test/`）。instrumented 测试（`src/androidTest/`，需要设备/模拟器）**不纳入默认门禁**，除非需求明确要求且环境已声明可用[reference:8]。
+- 合格标准：退出码 0，且 `app/build/test-results/testDebugUnitTest/` 存在。
+
+## 不适用与未运行
+
+- `not_applicable`：变更文件未命中该栈的 `changeRoots`，且该栈无跨栈影响（例如纯后端变更不影响前端测试）。
+- `not_run`：命中但环境不可用（如 Android SDK 缺失、模拟器未启动）。**`not_run` 阻断完成状态**，必须在 `pending_test_failure.md` 中记录原因，不允许静默跳过。

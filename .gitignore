@@ -53,3 +53,13 @@ Desktop.ini
 *~
 *.tmp
 .screenshots/
+
+# Harness 运行时日志
+.harness/logs/
+
+# 构建产物（如需归档 APK/JAR 再单独放行）
+.harness/build-artifacts/
+app/backend/build/
+app/backend/target/
+app/android/app/build/
+app/frontend/dist/
