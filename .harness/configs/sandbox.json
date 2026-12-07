@@ -1,0 +1,32 @@
+{
+    "image": "python:3.12-slim",
+    "defaultTimeout": 300,
+    "resources": {
+        "memLimit": "512m",
+        "nanoCpus": 500000000,
+        "pidsLimit": 128,
+        "tmpfsSize": "64m"
+    },
+    "writablePaths": [
+        {
+            "host": "app/backend/target",
+            "container": "/workspace/app/backend/target",
+            "mode": "bind"
+        },
+        {
+            "host": "app/frontend/dist",
+            "container": "/workspace/app/frontend/dist",
+            "mode": "bind"
+        },
+        {
+            "host": "app/android/app/build",
+            "container": "/workspace/app/android/app/build",
+            "mode": "bind"
+        },
+        {
+            "host": ".harness/build-artifacts",
+            "container": "/workspace/.harness/build-artifacts",
+            "mode": "bind"
+        }
+    ]
+}

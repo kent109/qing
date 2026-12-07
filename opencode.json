@@ -58,6 +58,10 @@
             "options": {}
         },
         {
+            "package": "./.opencode/plugins/gate-fix-loop",
+            "options": {}
+        },
+        {
             "package": "@crystalfluxay/opencode-rate-limiter",
             "options": {
                 "fallbackMode": "cycle",
