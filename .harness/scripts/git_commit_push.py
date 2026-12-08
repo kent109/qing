@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+
+"""
+git_commit_push.py — 安全 commit + push
+
+前置校验:
+  1. 当前目录是 git 仓库
+  2. 配置了 remote
+  3. 当前分支不在保护分支列表中
+  4. 工作区有变更（否则无提交内容，直接跳过 commit）
+  5. 敏感文件不在待提交列表中
+
+用法:
+    python git_commit_push.py --message "feat: xxx" --task-id FEAT-...
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SESSIONS = ROOT / ".harness/sessions"
+SENTINEL = SESSIONS / "sentinel-state.json"
+
+PROTECTED_BRANCHES = {"main", "master", "prod", "production", "develop"}
+
+SECRET_PATTERNS = [
+    ".env",
+    ".env.*",
+    "*.key",
+    "*.pem",
+    "credentials.json",
+    "secrets.yaml",
+    "id_rsa",
+    "*.p12",
+    "*.pfx",
+]
+
+
+def run(cmd: list[str], check: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd, cwd=str(ROOT), capture_output=True, text=True, check=check
+    )
+
+
+def deny(reason: str) -> None:
+    print(f"[DENY] {reason}", file=sys.stderr)
+    sys.exit(1)
+
+
+def preflight() -> str:
+    """返回当前分支名；任何前置校验失败直接 deny。"""
+    r = run(["git", "rev-parse", "--is-inside-work-tree"])
+    if r.returncode != 0:
+        deny("当前目录不是 git 仓库，无法提交。")
+
+    r = run(["git", "remote"])
+    if not r.stdout.strip():
+        deny("未配置 git remote，无法 push。")
+
+    r = run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
+    if r.returncode != 0:
+        deny("无法获取当前分支名。")
+    branch = r.stdout.strip()
+    if branch in PROTECTED_BRANCHES:
+        deny(
+            f"当前分支 `{branch}` 是保护分支，禁止直接提交/推送。"
+            f"请切换到 feature 分支，通过 PR 合并。"
+        )
+    return branch
+
+
+def stage_files() -> list[str]:
+    """git add -A 并返回暂存的文件列表。"""
+    run(["git", "add", "-A"])
+    r = run(["git", "diff", "--cached", "--name-only"])
+    return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+
+
+def check_secrets(files: list[str]) -> None:
+    import fnmatch
+
+    for f in files:
+        for pat in SECRET_PATTERNS:
+            if fnmatch.fnmatch(Path(f).name, pat):
+                deny(f"待提交文件中包含疑似敏感文件: {f}（匹配 {pat}）。")
+
+
+def commit_and_push(message: str, task_id: str) -> None:
+    files = stage_files()
+    if not files:
+        print("[SKIP] 工作区无变更，无需 commit。")
+    else:
+        check_secrets(files)
+        r = run(["git", "commit", "-m", f"{message} [{task_id}]"])
+        if r.returncode != 0:
+            deny(f"git commit 失败:\n{r.stderr}")
+        print(f"[OK] 已提交 {len(files)} 个文件。")
+
+    if SENTINEL.exists():
+        s = json.loads(SENTINEL.read_text(encoding="utf-8"))
+        s["changedFiles"] = files
+        SENTINEL.write_text(
+            json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    r = run(["git", "push"])
+    if r.returncode != 0:
+        deny(f"git push 失败:\n{r.stderr}")
+    print("[OK] 已推送到远程。")
+
+
+def update_sentinel(task_id: str) -> None:
+    if not SENTINEL.exists():
+        return
+    sentinel = json.loads(SENTINEL.read_text(encoding="utf-8"))
+    sentinel["gitCommitted"] = True
+    sentinel["gitPushed"] = True
+    SENTINEL.write_text(
+        json.dumps(sentinel, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--message", required=True)
+    ap.add_argument("--task-id", required=True)
+    args = ap.parse_args()
+
+    branch = preflight()
+    print(f"[INFO] 当前分支: {branch}")
+    commit_and_push(args.message, args.task_id)
+    update_sentinel(args.task_id)
+    print(f"[PASS] commit + push 完成: {args.task_id}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

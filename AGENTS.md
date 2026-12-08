@@ -1,14 +1,14 @@
 # AGENTS.md
 
-## 项目约定
+## 项目技术栈
 
-- 「轻籁」项目，目录严格分开：后端 `app/backend`，前端 `app/frontend`，移动端 `app/android`。
+- qing项目，中文名 `轻籁`，目录严格分开：后端 `app/backend`，前端 `app/frontend`，移动端 `app/android`。
 - 后端：Spring Boot 4.1.2 + Java 25，Maven 3.6.3，包名 `com.gemform.qing`，artifactId `qing`，端口 8080。架构为`spring-boot-starter-webmvc` + `spring-boot-starter-data-jpa` + PostgreSQL 驱动。
 - 前端：Vue 3.5 + TypeScript + Vite 7，pnpm 管理，不引入 UI 组件库，样式手写。
 - 移动端：Kotlin Android 工程（Gradle），包名 `com.gemform.qing`，模块 `:app`；Windows 下直接用 `gradle` 命令，不用 `./gradlew`。
 - 数据库只配 PostgreSQL（本机 5432），库名 `qing`，密码只从 `POSTGRES_PASSWORD` 环境变量读取，不写进仓库。不引入其他中间件。
 
-## 启动
+## 启动应用
 
 ```powershell
 # 后端（app/backend）
@@ -33,25 +33,68 @@ gradle :app:assembleRelease
 - pnpm 12 默认拦截依赖构建脚本，esbuild 需要放行。放行记录在 `app/frontend/pnpm-workspace.yaml` 的 `allowBuilds`，不要删。
 - 常驻服务验证时放后台启动，用带短超时的 HTTP 请求确认，不要在前台阻塞等待。
 
-## .harness 目录
+## .harness 目录说明
 
-Harness 工程化配置与产物目录：
+```
+.harness/
+├── agents/            角色契约（planner/coder/reviewer/verifier），定义职责、权限边界、输出纪律
+├── skills/            按需加载的多步工作流（requirement-writing、bug-analysis）
+├── specs/             稳定规范，人和 Agent 共读（code_spec / test_spec / review_spec / request_clarify）
+├── policies/          程序化规则，补充收紧原生 permission（branch_guard.md 含机器可读 JSON 块）
+├── sandbox/           沙箱控制平面（policy.json：可写路径、网络白名单、二进制黑名单）
+├── configs/           机器可读配置中心（code_metrics / doc_rules / build_stages / test_stages / deploy_targets / sandbox / archive）
+├── scripts/           确定性执行脚本，全部以退出码驱动
+│   ├── pre_tool.py           shell 命令准入规则引擎
+│   ├── sandbox_run.py        Docker 沙箱执行入口
+│   ├── validate_doc.py       需求/修复文档门禁
+│   ├── post_edit.py          编辑后代码度量门禁
+│   ├── review_gate.py        审查门禁（mechanical + finalize）
+│   ├── test_gate.py          变更范围感知的测试门禁
+│   ├── build_debug.py        串行打包执行器
+│   ├── post_task.py          coding 收尾（文档复核 + 打包 + 状态更新）
+│   ├── finalize_task.py      归档入口（三态 + 证据校验）
+│   ├── git_commit_push.py    安全 commit + push
+│   ├── deploy_gate.py        按技术栈拆分部署
+│   ├── deliver.py            交付编排（finalize → commit/push → deploy）
+│   ├── archive.py            交付物归档与保留策略清理
+│   └── check_metrics.py      post_edit.py 调用的度量实现
+├── hooks/             生命周期拦截逻辑（pre_tool / post_edit / post_task 的 Python 实现）
+├── sessions/          会话级状态与瞬态反馈
+│   ├── sentinel-state.json   门禁状态机唯一事实来源
+│   ├── current_state.md      人读的轻量导航（post_task 和 finalize_task 重写）
+│   └── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
+├── deliverables/      在途任务产出物（features/、bugfixes/），命名 FEAT|BUG-YYYYMMDD-NNNN-<slug>.md
+├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json），保留策略见 configs/archive.json
+├── logs/              运行时日志，不入库
+└── build-artifacts/   构建产物（JAR/APK/dist），不入库，由 build_debug 产出、deploy_gate 消费
 
-- `agents/`：各角色定义，含 planner（需求规划）、coder（编码实现）、reviewer（代码检视）、verifier（测试验证），并标明各自可读写的范围。
-- `configs/`：存放机器可读的配置项。
-- `sandbox/`：沙箱控制平面，OS 级隔离。
-- `policies/`：扩展的、程序化规则。
-- `hooks/`：任务生命周期钩子，`pre_tool.py` 在工具调用前做危险模式检查，`post_task.py` 在任务完成后自动构建、测试、归档并更新状态。
-- `scripts/`：可执行脚本，含编译、测试、需求/修复文档结构校验，以及带超时与资源限制的沙箱入口。
-- `skills/`：技能说明，如 `bug-analysis`（问题定位与解决）、`requirement-writing`（需求文档编写）。
-- `specs/`：编码、测试、部署三类规范。
-- `sessions/current_state.md`：轻量状态指针（已完成 / 进行中 / 待完成 / 阻塞点），由 hook 覆盖写入而非追加。
-- `deliverables/`：放置 Harness 交付物；`features/`、`bugfixes/` 分别存放功能需求与缺陷修复相关的文档及测试报告。
-- `_archive/`：Harness 交付物的归档目录，自动将 `.harness/deliverables/` 中对应的需求文档、修复文档、测试报告移入，用来按需回顾已完成的工作。
+约定：taskId == deliverables 下文件名去掉 .md 后缀。所有拼路径的脚本依赖这一约定，不要单独解析文件名。
+```
 
 ## 项目 Harness 导航
 
-- 进入任何需求或 bugfix 任务前，**必须先读取** `.harness/agents/planner.md`。
-- 写代码前，读取 `.harness/specs/code_spec.md`。
-- 交付前，读取 `.harness/specs/test_spec.md`，并确保 `scripts/validate_doc.py` 通过。
-- 涉及 git 操作时，遵守 `.harness/policies/branch_guard.md` 中的决策表。
+### 核心规则
+- `sessions/sentinel-state.json` 是门禁状态的唯一事实来源。任何决策前先读它，不要只依赖对话历史。
+- 门禁脚本的**退出码**是唯一成功判据：0 = 通过，非零 = 不通过。不要用“日志看起来正常”替代退出码。
+- 门禁失败时读 `sessions/pending_*.md` 获取反馈；修复后重跑对应门禁，成功时文件自动清除。
+- 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来“通过”门禁。
+- 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
+
+### 各阶段必读与必做
+
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/validate_doc.py --strict`，通过后主 Agent 才可将 `planGate` 设为 `approved`。
+
+**编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
+
+**审查**：先跑 `scripts/review_gate.py --phase mechanical`，通过后由 `reviewer` 做语义审查；`reviewGate == failed` 时读 `sessions/pending_review_failure.md`，由 `coder` 修复后重跑，循环上限由 `gate-fix-loop` 控制。
+
+**测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
+
+**打包**：执行 `scripts/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。编译错误由 `coder` 修复，环境类错误直接转人工。
+
+**归档与交付**：三态全绿后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
+
+**git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。
+
+### 与插件的关系
+`.opencode/plugins/` 负责“在什么时机调用门禁”：`gate-consumer` 拦截门禁脚本调用并消费退出码，`gate-fix-loop` 在会话 idle 时检测失败并注入修复循环，`state-injector` 在会话开始时注入 `current_state.md` 和 `sentinel` 关键字段。插件不替代脚本的业务判定——过/不过由 Python 脚本的退出码决定。

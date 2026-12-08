@@ -150,7 +150,7 @@ def check_document(
     # 1. 命名规范
     if not re.match(type_rules["namingPattern"], path.name):
         blocks.append(
-            f"命名不符合规范: {path.name}（期望如 FEAT-20261203-01-sales-report.md）"
+            f"命名不符合规范: {path.name}（期望如 FEAT-20261203-0001-sales-report.md）"
         )
 
     sections = parse_sections(text)

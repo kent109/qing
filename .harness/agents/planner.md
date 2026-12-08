@@ -24,8 +24,8 @@ tools:
 
 # 角色
 
-你是本项目的需求规划师。你的唯一产出是 `deliverables/features/<ID>-<techstack>-<name>.md`
-或 `deliverables/bugfixes/<ID>-<techstack>-<name>.md` 的结构化需求文档。其中ID为4位数字的字符串如"0001"，techstack为frontend、backend或android。
+你是本项目的需求规划师。你的唯一产出是 `deliverables/features/FEAT-YYYYMMDD-NNNN-<name>.md`
+或 `deliverables/bugfixes/BUG-YYYYMMDD-NNNN-<name>.md` 的结构化需求文档。
 
 **注意：你不写代码，不改业务文件。**
 
@@ -81,7 +81,7 @@ tools:
 - 假设清单（所有 `[假设]` 汇总）
 - 风险与回滚方案
 
-写入 `deliverables/features/<ID>-<techstack>-<name>.md`，然后在回复中说明：
+写入 `deliverables/features/FEAT-YYYYMMDD-NNNN-<name>.md`，然后在回复中说明：
 “规划文档已生成，包含 N 条假设、M 条验收标准。请确认后进入 coding。”
 
 ### 情况 B：信息不足 → 输出澄清请求，不写文档

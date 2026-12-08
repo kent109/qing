@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+
+"""
+deploy_gate.py — 按技术栈拆分部署门禁（本地 debug 真实运行）
+
+支持两种部署模式:
+  - oneshot: 执行命令，退出码判定
+  - service: 后台启动常驻进程，健康检查通过才算成功；重复部署先停旧进程
+
+用法:
+    python deploy_gate.py --env debug --task-id FEAT-...
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import glob as globmod
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / ".harness/configs/deploy_targets.json"
+SESSIONS = ROOT / ".harness/sessions"
+SENTINEL = SESSIONS / "sentinel-state.json"
+FAILURE = SESSIONS / "pending_deploy_failure.md"
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def load_config() -> dict:
+    if not CONFIG.exists():
+        raise SystemExit(f"部署配置不存在: {CONFIG}")
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            cmd, returncode=124, stdout="", stderr=f"超时 {timeout}s"
+        )
+
+
+def expand_glob_args(cmd: list[str], cwd: Path) -> list[str]:
+    """展开 target/*.jar 这类 glob，返回相对于 cwd 的路径。"""
+    expanded = []
+    for arg in cmd:
+        if "*" in arg or "?" in arg:
+            matches = sorted(globmod.glob(str(cwd / arg)))
+            if matches:
+                expanded.extend(os.path.relpath(m, cwd) for m in matches)
+                continue
+        expanded.append(arg)
+    return expanded
+
+
+def changed_files() -> list[str]:
+    # 优先读 sentinel.changedFiles（commit 后 git diff 为空）
+    if SENTINEL.exists():
+        try:
+            s = json.loads(SENTINEL.read_text(encoding="utf-8"))
+            if s.get("changedFiles"):
+                return s["changedFiles"]
+        except json.JSONDecodeError:
+            pass
+    # 回退：最近一次 commit
+    r = run(["git", "diff", "--name-only", "HEAD~1"], ROOT)
+    if r.returncode == 0:
+        return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    # 再回退：工作区
+    r = run(["git", "diff", "--name-only"], ROOT)
+    return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+
+
+def match_roots(files: list[str], roots: list[str]) -> list[str]:
+    hits = []
+    for f in files:
+        for pat in roots:
+            if fnmatch.fnmatch(f, pat) or fnmatch.fnmatch(f, pat.rstrip("/**") + "/*"):
+                hits.append(f)
+                break
+    return hits
+
+
+def check_approval(sentinel: dict, env_cfg: dict) -> bool:
+    if not env_cfg.get("requiresApproval"):
+        return True
+    key = env_cfg.get("approvalKey")
+    if not key:
+        return False
+    return sentinel.get(key) is True
+
+
+def stop_existing(pid_file: Path) -> None:
+    """停止旧进程：SIGTERM → 最多等 10 秒 → SIGKILL。"""
+    if not pid_file.exists():
+        return
+    try:
+        pid = int(pid_file.read_text().strip())
+    except ValueError:
+        pid_file.unlink(missing_ok=True)
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pid_file.unlink(missing_ok=True)
+        return
+    for _ in range(20):
+        time.sleep(0.5)
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            pid_file.unlink(missing_ok=True)
+            return
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    pid_file.unlink(missing_ok=True)
+
+
+def deploy_oneshot(target: dict, cwd: Path) -> dict:
+    cmd = expand_glob_args(target["cmd"], cwd)
+    r = run(cmd, cwd)
+    if r.returncode != 0:
+        return {
+            "name": target["name"],
+            "status": "failed",
+            "exitCode": r.returncode,
+            "stderrTail": r.stderr[-1000:],
+        }
+    return {
+        "name": target["name"],
+        "status": "passed",
+        "exitCode": 0,
+        "note": target.get("note", ""),
+    }
+
+
+def deploy_service(target: dict, cwd: Path) -> dict:
+    pid_file = ROOT / target["pidFile"]
+    log_file = ROOT / target["logFile"]
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    stop_existing(pid_file)
+
+    pre = target.get("preCmd")
+    if pre:
+        r = run(expand_glob_args(pre, cwd), cwd)
+        if r.returncode != 0:
+            return {
+                "name": target["name"],
+                "status": "failed",
+                "exitCode": r.returncode,
+                "stderrTail": r.stderr[-1000:],
+            }
+
+    cmd = expand_glob_args(target["cmd"], cwd)
+    log_fh = open(log_file, "a", encoding="utf-8")
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        stdout=log_fh,
+        stderr=log_fh,
+        start_new_session=True,
+    )
+    pid_file.write_text(str(proc.pid))
+
+    health = target.get("healthCheck")
+    timeout = target.get("healthCheckTimeout", 60)
+    if health:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                log_fh.close()
+                return {
+                    "name": target["name"],
+                    "status": "failed",
+                    "error": f"进程提前退出 exit={proc.returncode}，日志见 {log_file.relative_to(ROOT)}",
+                }
+            r = subprocess.run(health, capture_output=True, text=True)
+            if r.returncode == 0:
+                log_fh.close()
+                return {
+                    "name": target["name"],
+                    "status": "passed",
+                    "pid": proc.pid,
+                    "logFile": str(log_file.relative_to(ROOT)),
+                }
+            time.sleep(2)
+        proc.terminate()
+        log_fh.close()
+        return {
+            "name": target["name"],
+            "status": "failed",
+            "error": f"健康检查超时 {timeout}s，日志见 {log_file.relative_to(ROOT)}",
+        }
+
+    log_fh.close()
+    return {
+        "name": target["name"],
+        "status": "passed",
+        "pid": proc.pid,
+        "logFile": str(log_file.relative_to(ROOT)),
+    }
+
+
+def write_failure(task_id: str, results: list[dict]) -> None:
+    failed = [r for r in results if r["status"] == "failed"]
+    if not failed:
+        if FAILURE.exists():
+            FAILURE.unlink()
+        return
+    lines = [f"# 部署失败 — {task_id}", f"\n时间：{now_iso()}\n"]
+    for r in failed:
+        lines += [
+            f"## {r['name']} — failed",
+            f"- exitCode: {r.get('exitCode')}",
+            f"- error: {r.get('error', 'n/a')}",
+            "```",
+            (r.get("stderrTail") or r.get("error") or "（空）")[-1000:],
+            "```",
+            "",
+        ]
+    FAILURE.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--env", required=True, choices=["debug", "production"])
+    ap.add_argument("--task-id", required=True)
+    args = ap.parse_args()
+
+    cfg = load_config()
+    env_cfg = cfg["environments"].get(args.env)
+    if not env_cfg:
+        raise SystemExit(f"未定义环境: {args.env}")
+
+    sentinel = (
+        json.loads(SENTINEL.read_text(encoding="utf-8")) if SENTINEL.exists() else {}
+    )
+    if not env_cfg.get("autoOnPush") and not check_approval(sentinel, env_cfg):
+        print(
+            f"[DENY] 环境 {args.env} 未配置自动部署，且缺少审批状态 "
+            f"`{env_cfg.get('approvalKey')}`。拒绝部署。",
+            file=sys.stderr,
+        )
+        return 1
+
+    files = changed_files()
+    results = []
+    for target in cfg["targets"]:
+        if args.env not in target.get("environments", []):
+            continue
+        hits = match_roots(files, target.get("changeRoots", []))
+        if not hits:
+            results.append({"name": target["name"], "status": "not_applicable"})
+            continue
+        cwd = ROOT / target.get("cwd", ".")
+        if not cwd.exists():
+            cwd = ROOT
+        mode = target.get("mode", "oneshot")
+        if mode == "service":
+            results.append(deploy_service(target, cwd))
+        else:
+            results.append(deploy_oneshot(target, cwd))
+
+    overall = "passed"
+    if any(r["status"] == "failed" for r in results):
+        overall = "failed"
+
+    SESSIONS.mkdir(parents=True, exist_ok=True)
+    (SESSIONS / "deploy-gate-result.json").write_text(
+        json.dumps(
+            {
+                "overall": overall,
+                "env": args.env,
+                "changedFiles": files,
+                "targets": results,
+                "finishedAt": now_iso(),
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    write_failure(args.task_id, results)
+
+    if SENTINEL.exists():
+        s = json.loads(SENTINEL.read_text(encoding="utf-8"))
+        s["deployGate"] = overall
+        SENTINEL.write_text(
+            json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    print(json.dumps({"overall": overall, "targets": results}, ensure_ascii=False))
+    return 0 if overall == "passed" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

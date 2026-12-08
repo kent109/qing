@@ -3,7 +3,7 @@
 // 门禁阻断循环修复插件：监听idle钩子，门禁检查完成后判断是否阻断，在主Agent中编排循环修复，避免在子会话中重复执行。
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
 // @ts-ignore - 同上
 import { join } from "node:path";
 
@@ -21,6 +21,9 @@ type PluginCtx = {
 
 const SESSIONS = join(process.cwd(), ".harness/sessions");
 const SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
+
+// finalize 注入去重窗口：5 分钟内不重复注入
+const FINALIZE_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 
 const GATE_CONFIG: Record<
   string,
@@ -71,7 +74,7 @@ const GATE_CONFIG: Record<
   },
 };
 
-// key = 主会话 ID（或当前 idle 会话 ID 回退值），value = { gateName: 已执行轮数 }
+// key = 目标会话 ID，value = { gateName: 已执行轮数 }
 const rounds = new Map<string, Record<string, number>>();
 
 function isEnvironmentFailure(detail: string): boolean {
@@ -86,105 +89,168 @@ function isEnvironmentFailure(detail: string): boolean {
   return envPatterns.some((p) => p.test(detail));
 }
 
+function readSentinel(): Record<string, unknown> | null {
+  if (!existsSync(SENTINEL_PATH)) return null;
+  try {
+    return JSON.parse(readFileSync(SENTINEL_PATH, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeSentinel(sentinel: Record<string, unknown>): void {
+  writeFileSync(SENTINEL_PATH, JSON.stringify(sentinel, null, 2), "utf-8");
+}
+
+function shouldTriggerFinalize(sentinel: Record<string, unknown>): boolean {
+  // 已完成 → 不再触发
+  if (sentinel.status === "completed") return false;
+
+  // 三态必须全绿
+  if (sentinel.reviewGate !== "passed") return false;
+  if (sentinel.testGate !== "passed") return false;
+  if (sentinel.buildGate !== "passed") return false;
+
+  // 去重窗口
+  const requestedAt = sentinel.finalizeRequestedAt as string | undefined;
+  if (requestedAt) {
+    const age = Date.now() - new Date(requestedAt).getTime();
+    if (!Number.isNaN(age) && age < FINALIZE_DEDUP_WINDOW_MS) return false;
+  }
+  return true;
+}
+
+async function resolveTargetSession(
+  client: PluginCtx["client"],
+  idleSessionID: string
+): Promise<string> {
+  try {
+    const res = await client.session.get({ path: { id: idleSessionID } });
+    const parentID = res?.data?.parentID;
+    if (parentID) return parentID;
+  } catch {
+    // 无法解析父会话时回退到当前会话
+  }
+  return idleSessionID;
+}
+
+async function injectPrompt(
+  client: PluginCtx["client"],
+  sessionID: string,
+  text: string
+): Promise<void> {
+  await client.session.prompt({
+    path: { id: sessionID },
+    body: { parts: [{ type: "text", text }] },
+  });
+}
+
 export default async function GateFixLoop(ctx: PluginCtx) {
   const { client } = ctx;
 
   return {
-    event: async ({ event }: { event: { type: string; properties?: { sessionID?: string } } }) => {
+    event: async ({
+      event,
+    }: {
+      event: { type: string; properties?: { sessionID?: string } };
+    }) => {
       if (event.type !== "session.idle") return;
       const idleSessionID = event.properties?.sessionID;
       if (!idleSessionID) return;
 
-      // 解析目标会话：优先取父会话（主 Agent 会话）
-      let targetSessionID = idleSessionID;
-      try {
-        const res = await client.session.get({ path: { id: idleSessionID } });
-        const parentID = res?.data?.parentID;
-        if (parentID) targetSessionID = parentID;
-      } catch {
-        // 无法解析父会话时，回退到当前 idle 会话
-      }
+      // 兜底 1：主会话和子会话都监听；有 parentID 注入父会话，否则注入当前会话
+      const targetSessionID = await resolveTargetSession(client, idleSessionID);
 
-      // 读取门禁状态
-      if (!existsSync(SENTINEL_PATH)) return;
-      let sentinel: Record<string, unknown>;
-      try {
-        sentinel = JSON.parse(readFileSync(SENTINEL_PATH, "utf-8"));
-      } catch {
-        return;
-      }
+      const sentinel = readSentinel();
+      if (!sentinel) return;
+
+      // 已完成 → 什么都不做
+      if (sentinel.status === "completed") return;
 
       const counter = rounds.get(targetSessionID) ?? {};
 
-      // 按配置顺序检查失败的 gate（review → test → build）
-      for (const [gateName, cfg] of Object.entries(GATE_CONFIG)) {
-        if (sentinel[gateName] !== "failed") continue;
+      // ---- 分支 1：有 failed gate → 修复循环 ----
+      const hasFailed = Object.keys(GATE_CONFIG).some(
+        (gateName) => sentinel[gateName] === "failed"
+      );
 
-        const failurePath = join(SESSIONS, cfg.failureFile);
-        if (!existsSync(failurePath)) continue;
+      if (hasFailed) {
+        for (const [gateName, cfg] of Object.entries(GATE_CONFIG)) {
+          if (sentinel[gateName] !== "failed") continue;
 
-        const detail = readFileSync(failurePath, "utf-8");
+          const failurePath = join(SESSIONS, cfg.failureFile);
+          if (!existsSync(failurePath)) continue;
 
-        // build 的特殊分派：环境类失败直接转人工
-        if (gateName === "buildGate" && cfg.policy === "ask_if_env") {
-          if (isEnvironmentFailure(detail)) {
-            await client.session.prompt({
-              path: { id: targetSessionID },
-              body: {
-                parts: [
-                  {
-                    type: "text",
-                    text:
-                      `buildGate 失败属于环境问题，已停止自动修复循环。` +
-                      `请人工查看 ${failurePath}。`,
-                  },
-                ],
-              },
-            });
+          const detail = readFileSync(failurePath, "utf-8");
+
+          // build 的环境类失败：直接转人工，不注入修复
+          if (
+            gateName === "buildGate" &&
+            cfg.policy === "ask_if_env" &&
+            isEnvironmentFailure(detail)
+          ) {
+            await injectPrompt(
+              client,
+              targetSessionID,
+              `buildGate 失败属于环境问题，已停止自动修复循环。请人工查看 ${failurePath}。`
+            );
             counter[gateName] = 0;
             rounds.set(targetSessionID, counter);
             continue;
           }
-        }
 
-        const count = counter[gateName] ?? 0;
-        if (count >= cfg.maxRounds) {
-          await client.session.prompt({
-            path: { id: targetSessionID },
-            body: {
-              parts: [
-                {
-                  type: "text",
-                  text:
-                    `${gateName} 已达到最大自动修复轮数（${cfg.maxRounds}），停止自动循环。` +
-                    `请人工查看 ${failurePath} 并决定下一步。`,
-                },
-              ],
-            },
-          });
-          counter[gateName] = 0;
+          const count = counter[gateName] ?? 0;
+          if (count >= cfg.maxRounds) {
+            await injectPrompt(
+              client,
+              targetSessionID,
+              `${gateName} 已达到最大自动修复轮数（${cfg.maxRounds}），停止自动循环。请人工查看 ${failurePath}。`
+            );
+            counter[gateName] = 0;
+            rounds.set(targetSessionID, counter);
+            continue;
+          }
+
+          counter[gateName] = count + 1;
           rounds.set(targetSessionID, counter);
-          continue;
+
+          await injectPrompt(
+            client,
+            targetSessionID,
+            [
+              `gate-fix-loop: ${gateName} 未通过（第 ${count + 1}/${cfg.maxRounds} 轮）。`,
+              "",
+              cfg.buildFixPrompt(detail),
+            ].join("\n")
+          );
         }
+        return; // 有 failed 时不进入 finalize
+      }
 
-        counter[gateName] = count + 1;
-        rounds.set(targetSessionID, counter);
+      // ---- 分支 2：三态全绿且未完成 → 触发 finalize ----
+      if (shouldTriggerFinalize(sentinel)) {
+        // 写入去重时间戳（写回前重新读一次，避免覆盖其他进程刚写入的字段）
+        const latest = readSentinel() ?? sentinel;
+        latest.finalizeRequestedAt = new Date().toISOString();
+        writeSentinel(latest);
 
-        await client.session.prompt({
-          path: { id: targetSessionID },
-          body: {
-            parts: [
-              {
-                type: "text",
-                text: [
-                  `gate-fix-loop: ${gateName} 未通过（第 ${count + 1}/${cfg.maxRounds} 轮）。`,
-                  "",
-                  cfg.buildFixPrompt(detail),
-                ].join("\n"),
-              },
-            ],
-          },
-        });
+        const taskId = (latest.taskId as string) ?? "<unknown>";
+        await injectPrompt(
+          client,
+          targetSessionID,
+          [
+            "全部门禁已通过（reviewGate / testGate / buildGate 均为 passed）。",
+            "",
+            "请执行交付编排（归档 → commit/push → debug 部署）：",
+            "",
+            "```",
+            `python .harness/scripts/deliver.py --task-id ${taskId} --env debug`,
+            "```",
+            "",
+            "deliver.py 步骤幂等，失败即短路。若 deploy 失败，查看 `.harness/sessions/pending_deploy_failure.md`。",
+            "生产部署请手动执行 `--env production`，需先设置 sentinel 中的 `productionDeployApproved`。",
+          ].join("\n")
+        );
       }
     },
   };

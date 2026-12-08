@@ -1,0 +1,84 @@
+{
+    "environments": {
+        "debug": {
+            "autoOnPush": true,
+            "requiresApproval": false
+        },
+        "production": {
+            "autoOnPush": false,
+            "requiresApproval": true,
+            "approvalKey": "productionDeployApproved"
+        }
+    },
+    "targets": [
+        {
+            "name": "backend",
+            "changeRoots": [
+                "app/backend/**"
+            ],
+            "environments": [
+                "debug"
+            ],
+            "mode": "service",
+            "cwd": "app/backend",
+            "preCmd": [],
+            "cmd": [
+                "java",
+                "-jar",
+                "target/*.jar"
+            ],
+            "healthCheck": [
+                "curl",
+                "-f",
+                "http://localhost:8080/actuator/health"
+            ],
+            "healthCheckTimeout": 60,
+            "pidFile": ".harness/sessions/backend.pid",
+            "logFile": ".harness/logs/backend-deploy.log",
+            "note": "本地 debug：后台启动 Spring Boot，健康检查通过即部署成功。"
+        },
+        {
+            "name": "frontend",
+            "changeRoots": [
+                "app/frontend/**"
+            ],
+            "environments": [
+                "debug"
+            ],
+            "mode": "service",
+            "cwd": "app/frontend",
+            "preCmd": [
+                "pnpm",
+                "install"
+            ],
+            "cmd": [
+                "pnpm",
+                "dev"
+            ],
+            "healthCheck": [
+                "curl",
+                "-f",
+                "http://localhost:5173"
+            ],
+            "healthCheckTimeout": 60,
+            "pidFile": ".harness/sessions/frontend.pid",
+            "logFile": ".harness/logs/frontend-deploy.log",
+            "note": "本地 debug：pnpm install 后启动 Vite dev server，健康检查通过即部署成功。"
+        },
+        {
+            "name": "android",
+            "changeRoots": [
+                "app/android/**"
+            ],
+            "environments": [
+                "debug"
+            ],
+            "mode": "oneshot",
+            "cwd": "app/android",
+            "cmd": [
+                "true"
+            ],
+            "note": "本地 debug：APK 已由打包门禁产出，打包成功即部署成功。"
+        }
+    ]
+}
