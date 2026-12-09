@@ -72,8 +72,22 @@ def expand_glob_args(cmd: list[str], cwd: Path) -> list[str]:
 def changed_files() -> list[str]:
     # 优先读 sentinel.changedFiles（commit 后 git diff 为空）
     s = load_sentinel()
-    if s.get("changedFiles"):
-        return s["changedFiles"]
+    v = s.get("changedFiles")
+    if isinstance(v, list):
+        return [str(x) for x in v if str(x).strip()]
+    if isinstance(v, str) and v.strip():
+        # 防御：写入方（如宿主 shell 吞引号）可能把数组写成字符串，尝试还原
+        text = v.strip()
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, list):
+                    return [str(x) for x in parsed if str(x).strip()]
+            except json.JSONDecodeError:
+                pass
+        return [text]
+    if v:
+        return [str(v)]
     # 回退：最近一次 commit
     r = run(["git", "diff", "--name-only", "HEAD~1"], ROOT)
     if r.returncode == 0:
@@ -102,8 +116,18 @@ def check_approval(sentinel: dict, env_cfg: dict) -> bool:
     return sentinel.get(key) is True
 
 
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def stop_existing(pid_file: Path) -> None:
-    """停止旧进程：SIGTERM → 最多等 10 秒 → SIGKILL。"""
+    """停止旧进程：SIGTERM → 最多等 10 秒 → SIGKILL。
+    Windows 上 os.kill 对已死进程抛 OSError(WinError 87) 而非
+    ProcessLookupError，所有信号调用统一按 OSError 兜底。"""
     if not pid_file.exists():
         return
     try:
@@ -111,22 +135,20 @@ def stop_existing(pid_file: Path) -> None:
     except ValueError:
         pid_file.unlink(missing_ok=True)
         return
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pid_file.unlink(missing_ok=True)
-        return
-    for _ in range(20):
-        time.sleep(0.5)
+    if _pid_alive(pid):
         try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            pid_file.unlink(missing_ok=True)
-            return
-    try:
-        os.kill(pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        for _ in range(20):
+            time.sleep(0.5)
+            if not _pid_alive(pid):
+                break
+        if _pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
     pid_file.unlink(missing_ok=True)
 
 

@@ -11,7 +11,7 @@
                 "mvn",
                 "clean",
                 "package",
-                "--no-daemon"
+                "-DskipTests"
             ],
             "timeout": 300,
             "artifacts": [
@@ -23,7 +23,7 @@
             "name": "frontend",
             "cwd": "app/frontend",
             "cmd": [
-                "npm",
+                "pnpm",
                 "run",
                 "build"
             ],
@@ -38,6 +38,11 @@
             "cwd": "app/android",
             "cmd": [
                 "./gradlew",
+                ":app:assembleDebug",
+                "--no-daemon"
+            ],
+            "cmdWindows": [
+                "gradle",
                 ":app:assembleDebug",
                 "--no-daemon"
             ],
