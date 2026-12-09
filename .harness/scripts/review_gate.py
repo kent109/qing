@@ -361,7 +361,14 @@ def finalize_phase() -> int:
         if FAILURE.exists():
             FAILURE.unlink()
 
-    update_sentinel(lambda s: s.update(reviewGate=overall) or s)
+    # sentinel 语义统一为 passed/failed（与 testGate/buildGate、finalize_task
+    # 的 REQUIRED_GATES 对齐；演练发现的命名不一致会在归档处 DENY）
+    update_sentinel(
+        lambda s: s.update(
+            reviewGate="passed" if overall == "pass" else "failed"
+        )
+        or s
+    )
     print(json.dumps({"phase": "finalize", "overall": overall}))
     return 0 if overall == "pass" else 1
 
