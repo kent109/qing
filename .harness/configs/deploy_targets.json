@@ -30,7 +30,7 @@
             "healthCheck": [
                 "curl",
                 "-f",
-                "http://localhost:8080/actuator/health"
+                "http://localhost:8080/api/hello"
             ],
             "healthCheckTimeout": 60,
             "pidFile": ".harness/sessions/backend.pid",
