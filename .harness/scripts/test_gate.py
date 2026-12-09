@@ -167,7 +167,13 @@ def main() -> int:
     files = changed_files()
     results = []
     for stage in cfg["stages"]:
-        hits = match_roots(files, stage.get("changeRoots", []))
+        # changeRoots 相对 stage cwd（如 app/backend）书写，changedFiles 是仓库相对路径，
+        # 匹配前必须拼接 cwd 前缀，否则全部栈静默 not_applicable（演练发现的真 bug）
+        roots = [
+            f"{stage['cwd'].strip('/')}/{p}"
+            for p in stage.get("changeRoots", [])
+        ]
+        hits = match_roots(files, roots)
         results.append(run_stage(stage, hits))
 
     overall = "passed"
