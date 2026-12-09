@@ -101,8 +101,8 @@ def commit_and_push(message: str, task_id: str) -> None:
             deny(f"git commit 失败:\n{r.stderr}")
         print(f"[OK] 已提交 {len(files)} 个文件。")
 
-    if sentinel_exists():
-        update_sentinel(lambda s: s.update(changedFiles=files) or s)
+    # 注意：不要覆写 sentinel.changedFiles —— 那是任务的产品代码变更集，
+    # deploy_gate 依赖它匹配部署目标；这里覆写会让部署静默 not_applicable（假绿）
 
     # 新分支无 upstream 时裸 git push 会失败；显式带 --set-upstream 推当前分支
     upstream = run(["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
