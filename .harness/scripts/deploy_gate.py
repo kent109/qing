@@ -72,8 +72,22 @@ def expand_glob_args(cmd: list[str], cwd: Path) -> list[str]:
 def changed_files() -> list[str]:
     # 优先读 sentinel.changedFiles（commit 后 git diff 为空）
     s = load_sentinel()
-    if s.get("changedFiles"):
-        return s["changedFiles"]
+    v = s.get("changedFiles")
+    if isinstance(v, list):
+        return [str(x) for x in v if str(x).strip()]
+    if isinstance(v, str) and v.strip():
+        # 防御：写入方（如宿主 shell 吞引号）可能把数组写成字符串，尝试还原
+        text = v.strip()
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, list):
+                    return [str(x) for x in parsed if str(x).strip()]
+            except json.JSONDecodeError:
+                pass
+        return [text]
+    if v:
+        return [str(v)]
     # 回退：最近一次 commit
     r = run(["git", "diff", "--name-only", "HEAD~1"], ROOT)
     if r.returncode == 0:
