@@ -1,7 +1,9 @@
 {
   "overall": "passed",
   "env": "debug",
-  "changedFiles": "[app/backend/src/main/java/com/gemform/qing/web/HelloController.java]",
+  "changedFiles": [
+    "[\\"
+  ],
   "targets": [
     {
       "name": "backend",
@@ -16,5 +18,5 @@
       "status": "not_applicable"
     }
   ],
-  "finishedAt": "2026-12-09T20:23:09+08:00"
+  "finishedAt": "2026-12-09T20:24:00+08:00"
 }
