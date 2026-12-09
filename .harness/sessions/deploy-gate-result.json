@@ -1,13 +1,14 @@
 {
-  "overall": "passed",
+  "overall": "failed",
   "env": "debug",
   "changedFiles": [
-    "[\\"
+    "app/backend/src/main/java/com/gemform/qing/web/HelloController.java"
   ],
   "targets": [
     {
       "name": "backend",
-      "status": "not_applicable"
+      "status": "failed",
+      "error": "健康检查超时 60s，日志见 .harness\\logs\\backend-deploy.log"
     },
     {
       "name": "frontend",
@@ -18,5 +19,5 @@
       "status": "not_applicable"
     }
   ],
-  "finishedAt": "2026-12-09T20:24:00+08:00"
+  "finishedAt": "2026-12-09T20:25:22+08:00"
 }

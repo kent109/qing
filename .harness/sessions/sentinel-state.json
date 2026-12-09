@@ -116,6 +116,6 @@
   ],
   "gitCommitted": true,
   "gitPushed": true,
-  "deployGate": "passed",
+  "deployGate": "failed",
   "app/backend/src/main/java/com/gemform/qing/web/HelloController.java\\]": ""
 }
