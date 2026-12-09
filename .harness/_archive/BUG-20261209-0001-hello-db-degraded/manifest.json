@@ -1,0 +1,92 @@
+{
+  "taskId": "BUG-20261209-0001-hello-db-degraded",
+  "archivedAt": "2026-12-09T20:21:43+08:00",
+  "gitCommit": "82c727c",
+  "sourceDoc": ".harness\\deliverables\\bugfixes\\BUG-20261209-0001-hello-db-degraded.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar",
+    "app\\frontend\\dist\\assets\\index-CiL4imLl.css",
+    "app\\frontend\\dist\\assets\\index-zLZBIoZ1.js",
+    "app\\frontend\\dist\\index.html",
+    "app\\android\\app\\build\\outputs\\apk\\debug\\Qing_debug_1.0.0.apk"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-09T20:20:45+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261209-201952.log"
+    },
+    {
+      "finishedAt": "2026-12-09T20:19:49+08:00",
+      "overall": "failed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "failed",
+          "exitCode": 1
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261209-201937.log"
+    },
+    {
+      "finishedAt": "2026-12-09T20:17:48+08:00",
+      "overall": "failed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "failed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261209-201735.log"
+    }
+  ],
+  "files": [
+    "BUG-20261209-0001-hello-db-degraded.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}
