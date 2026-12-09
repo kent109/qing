@@ -104,7 +104,13 @@ def commit_and_push(message: str, task_id: str) -> None:
     if sentinel_exists():
         update_sentinel(lambda s: s.update(changedFiles=files) or s)
 
-    r = run(["git", "push"])
+    # 新分支无 upstream 时裸 git push 会失败；显式带 --set-upstream 推当前分支
+    upstream = run(["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+    if upstream.returncode == 0:
+        r = run(["git", "push"])
+    else:
+        branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
+        r = run(["git", "push", "--set-upstream", "origin", branch])
     if r.returncode != 0:
         deny(f"git push 失败:\n{r.stderr}")
     print("[OK] 已推送到远程。")
