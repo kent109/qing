@@ -198,9 +198,9 @@ def check_added_lines(files: list[str]) -> list[dict]:
 
 
 EMPTY_CATCH_PATTERNS = [
-    # Java/TS：catch (...) {} 或 { }
+    # Java/TS：catch 块体为空（花括号内无任何语句）
     r"catch\s*\([^)]*\)\s*\{\s*\}",
-    # Python：except ...: 后紧跟 pass，或单行 except ...: pass
+    # Python：except 子句体只有一条 pass
     r"except\b[^\n:]*:\s*\n\s*pass\s*$",
     r"except\b[^\n:]*:\s*pass\s*$",
 ]
@@ -234,10 +234,23 @@ def check_empty_catch(files: list[str]) -> list[dict]:
     return findings
 
 
+# scope 检查豁免：.harness 的运行时状态/日志/构建产物由门禁脚本在流程内合法写入
+# （plan_gate 写 current_state.md、validate_doc 写 sentinel 等），
+# 不属于产品代码范围；deliverables 文档与 specs/policies 仍受范围约束
+SCOPE_EXEMPT_PREFIXES = (
+    ".harness/sessions/",
+    ".harness/logs/",
+    ".harness/build-artifacts/",
+)
+
+
 def mechanical_phase() -> int:
     files = changed_files()
+    scope_files = [
+        f for f in files if not f.startswith(SCOPE_EXEMPT_PREFIXES)
+    ]
     findings = (
-        check_scope(files, scope_roots())
+        check_scope(scope_files, scope_roots())
         + check_removed_lines(files)
         + check_added_lines(files)
         + check_empty_catch(files)
@@ -262,6 +275,28 @@ def mechanical_phase() -> int:
     MECHANICAL.write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    # 失败反馈文件：按 AGENTS.md 契约，fail 必须落 pending_review_failure.md
+    if blocks:
+        lines = [
+            "# 审查门禁未通过（mechanical）",
+            "",
+            f"时间：{now_iso()}",
+            "",
+        ]
+        for b in blocks:
+            lines.append(
+                f"- **[{b['severity']}] {b['ruleId']}**"
+                f" `{b['file']}:{b.get('line', 0)}` — {b['message']}"
+            )
+            if b.get("evidence"):
+                lines.append(f"  - evidence: {b['evidence']}")
+        lines.append("")
+        lines.append(
+            "修复后重跑 `python .harness/scripts/review_gate.py --phase mechanical`。"
+        )
+        FAILURE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    elif FAILURE.exists():
+        FAILURE.unlink()
     print(
         json.dumps(
             {"phase": "mechanical", "verdict": result["verdict"], "blocks": len(blocks)}
