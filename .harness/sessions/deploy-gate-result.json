@@ -1,9 +1,7 @@
 {
   "overall": "passed",
   "env": "debug",
-  "changedFiles": [
-    ".harness/sessions/sentinel-state.json"
-  ],
+  "changedFiles": "[app/backend/src/main/java/com/gemform/qing/web/HelloController.java]",
   "targets": [
     {
       "name": "backend",
@@ -18,5 +16,5 @@
       "status": "not_applicable"
     }
   ],
-  "finishedAt": "2026-12-09T20:22:20+08:00"
+  "finishedAt": "2026-12-09T20:23:09+08:00"
 }

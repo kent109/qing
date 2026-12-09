@@ -111,8 +111,9 @@
   "lastBuildLog": ".harness\\logs\\build-20261209-201952.log",
   "status": "completed",
   "completedAt": "2026-12-09T20:21:43+08:00",
-  "changedFiles": "[app/backend/src/main/java/com/gemform/qing/web/HelloController.java]",
+  "changedFiles": "[\\",
   "gitCommitted": true,
   "gitPushed": true,
-  "deployGate": "passed"
+  "deployGate": "passed",
+  "app/backend/src/main/java/com/gemform/qing/web/HelloController.java\\]": ""
 }
