@@ -11,6 +11,7 @@ build_debug.py — 确定性打包执行器
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -26,11 +27,17 @@ def now_iso() -> str:
 
 
 def resolve_cmd(cmd: list[str], cwd: Path) -> list[str]:
-    """Windows 下把 ./gradlew 替换为 gradlew.bat（如果存在）。"""
+    """Windows 适配：./gradlew 替换为 gradlew.bat；PATH 上的命令
+    （如 mvn 实为 mvn.cmd 批处理）经 which 解析为带扩展名的完整路径，
+    否则 CreateProcess 直接 spawn 会报 WinError 2。"""
     if sys.platform == "win32" and cmd and cmd[0] == "./gradlew":
         bat = cwd / "gradlew.bat"
         if bat.exists():
             return [str(bat)] + cmd[1:]
+    if sys.platform == "win32" and cmd:
+        which = shutil.which(cmd[0])
+        if which:
+            return [which] + cmd[1:]
     return cmd
 
 
