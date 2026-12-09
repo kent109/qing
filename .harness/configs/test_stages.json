@@ -8,6 +8,11 @@
                 "test",
                 "--no-daemon"
             ],
+            "defaultCmdWindows": [
+                "mvn",
+                "test",
+                "--no-daemon"
+            ],
             "scopedCmd": [
                 "mvn",
                 "test",
@@ -30,16 +35,17 @@
             "name": "frontend",
             "cwd": "app/frontend",
             "defaultCmd": [
-                "npm",
+                "pnpm",
                 "test",
                 "--",
                 "--run"
             ],
             "scopedCmd": [
-                "npx",
+                "pnpm",
                 "vitest",
                 "related",
-                "{CHANGED_FILES}"
+                "{CHANGED_FILES}",
+                "--run"
             ],
             "selectorMode": "files",
             "timeout": 300,
@@ -56,6 +62,11 @@
             "cwd": "app/android",
             "defaultCmd": [
                 "./gradlew",
+                ":app:testDebugUnitTest",
+                "--no-daemon"
+            ],
+            "defaultCmdWindows": [
+                "gradle",
                 ":app:testDebugUnitTest",
                 "--no-daemon"
             ],

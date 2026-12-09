@@ -25,6 +25,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sentinel import load as load_sentinel, update as update_sentinel
+
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / ".harness/configs/deploy_targets.json"
 SESSIONS = ROOT / ".harness/sessions"
@@ -68,13 +71,9 @@ def expand_glob_args(cmd: list[str], cwd: Path) -> list[str]:
 
 def changed_files() -> list[str]:
     # 优先读 sentinel.changedFiles（commit 后 git diff 为空）
-    if SENTINEL.exists():
-        try:
-            s = json.loads(SENTINEL.read_text(encoding="utf-8"))
-            if s.get("changedFiles"):
-                return s["changedFiles"]
-        except json.JSONDecodeError:
-            pass
+    s = load_sentinel()
+    if s.get("changedFiles"):
+        return s["changedFiles"]
     # 回退：最近一次 commit
     r = run(["git", "diff", "--name-only", "HEAD~1"], ROOT)
     if r.returncode == 0:
@@ -248,9 +247,7 @@ def main() -> int:
     if not env_cfg:
         raise SystemExit(f"未定义环境: {args.env}")
 
-    sentinel = (
-        json.loads(SENTINEL.read_text(encoding="utf-8")) if SENTINEL.exists() else {}
-    )
+    sentinel = load_sentinel()
     if not env_cfg.get("autoOnPush") and not check_approval(sentinel, env_cfg):
         print(
             f"[DENY] 环境 {args.env} 未配置自动部署，且缺少审批状态 "
@@ -298,12 +295,7 @@ def main() -> int:
     )
     write_failure(args.task_id, results)
 
-    if SENTINEL.exists():
-        s = json.loads(SENTINEL.read_text(encoding="utf-8"))
-        s["deployGate"] = overall
-        SENTINEL.write_text(
-            json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+    update_sentinel(lambda s: s.update(deployGate=overall) or s)
 
     print(json.dumps({"overall": overall, "targets": results}, ensure_ascii=False))
     return 0 if overall == "passed" else 1

@@ -3,9 +3,11 @@
 // 门禁阻断循环修复插件：监听idle钩子，门禁检查完成后判断是否阻断，在主Agent中编排循环修复，避免在子会话中重复执行。
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
-import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 // @ts-ignore - 同上
 import { join } from "node:path";
+// @ts-ignore - 同上
+import { spawnSync } from "node:child_process";
 
 type PluginCtx = {
   client: {
@@ -22,8 +24,9 @@ type PluginCtx = {
 const SESSIONS = join(process.cwd(), ".harness/sessions");
 const SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
 
-// finalize 注入去重窗口：5 分钟内不重复注入
+// finalize 注入去重窗口：5 分钟内不重复注入（与 sentinel_set.py --cas 的秒数保持一致）
 const FINALIZE_DEDUP_WINDOW_MS = 5 * 60 * 1000;
+const FINALIZE_DEDUP_WINDOW_SEC = 300;
 
 const GATE_CONFIG: Record<
   string,
@@ -34,6 +37,17 @@ const GATE_CONFIG: Record<
     buildFixPrompt: (detail: string) => string;
   }
 > = {
+  planGate: {
+    failureFile: "pending_plan_failure.md",
+    policy: "hybrid",
+    maxRounds: 3,
+    buildFixPrompt: (detail) =>
+      [
+        "计划门禁未通过。请通过 task 调用 planner，修订需求/修复文档以解决以下问题（不要手动改 sentinel）：",
+        detail.slice(0, 6000),
+        "修订后重新运行 `python .harness/scripts/plan_gate.py --doc-path <文档路径>`。",
+      ].join("\n"),
+  },
   reviewGate: {
     failureFile: "pending_review_failure.md",
     policy: "hybrid",
@@ -98,9 +112,8 @@ function readSentinel(): Record<string, unknown> | null {
   }
 }
 
-function writeSentinel(sentinel: Record<string, unknown>): void {
-  writeFileSync(SENTINEL_PATH, JSON.stringify(sentinel, null, 2), "utf-8");
-}
+// sentinel 写操作统一委托给 .harness/scripts/sentinel_set.py：
+// 插件进程无法与 Python 脚本共享文件锁，直写文件存在并发丢更新窗口。
 
 function shouldTriggerFinalize(sentinel: Record<string, unknown>): boolean {
   // 已完成 → 不再触发
@@ -229,28 +242,42 @@ export default async function GateFixLoop(ctx: PluginCtx) {
 
       // ---- 分支 2：三态全绿且未完成 → 触发 finalize ----
       if (shouldTriggerFinalize(sentinel)) {
-        // 写入去重时间戳（写回前重新读一次，避免覆盖其他进程刚写入的字段）
-        const latest = readSentinel() ?? sentinel;
-        latest.finalizeRequestedAt = new Date().toISOString();
-        writeSentinel(latest);
-
-        const taskId = (latest.taskId as string) ?? "<unknown>";
-        await injectPrompt(
-          client,
-          targetSessionID,
-          [
-            "全部门禁已通过（reviewGate / testGate / buildGate 均为 passed）。",
-            "",
-            "请执行交付编排（归档 → commit/push → debug 部署）：",
-            "",
-            "```",
-            `python .harness/scripts/deliver.py --task-id ${taskId} --env debug`,
-            "```",
-            "",
-            "deliver.py 步骤幂等，失败即短路。若 deploy 失败，查看 `.harness/sessions/pending_deploy_failure.md`。",
-            "生产部署请手动执行 `--env production`，需先设置 sentinel 中的 `productionDeployApproved`。",
-          ].join("\n")
+        // CAS 写去重时间戳：窗口内已被其他会话写入（exit 3）则跳过本次注入，防双注入
+        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        const cas = spawnSync(
+            "python",
+            [
+                script,
+                "--cas",
+                "finalizeRequestedAt",
+                String(FINALIZE_DEDUP_WINDOW_SEC),
+                `"${new Date().toISOString()}"`,
+            ],
+            { cwd: process.cwd(), encoding: "utf-8" }
         );
+        if (cas.status === 3) return; // 刚注入过，去重窗口内
+        const tsWriteOk = cas.status === 0;
+
+        const taskId = (sentinel.taskId as string) ?? "<unknown>";
+        const promptLines = [
+          "全部门禁已通过（reviewGate / testGate / buildGate 均为 passed）。",
+          "",
+          "请执行交付编排（归档 → commit/push → debug 部署）：",
+          "",
+          "```",
+          `python .harness/scripts/deliver.py --task-id ${taskId} --env debug`,
+          "```",
+          "",
+          "deliver.py 步骤幂等，失败即短路。若 deploy 失败，查看 `.harness/sessions/pending_deploy_failure.md`。",
+          "生产部署请手动执行 `--env production`，需先设置 sentinel 中的 `productionDeployApproved`。",
+        ];
+        if (!tsWriteOk) {
+          promptLines.push(
+            "",
+            "注意：finalizeRequestedAt 写入失败（插件侧），去重窗口失效，可能重复触发交付提示，请检查 python 环境。"
+          );
+        }
+        await injectPrompt(client, targetSessionID, promptLines.join("\n"));
       }
     },
   };

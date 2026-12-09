@@ -40,6 +40,6 @@
     },
     "audit": {
         "enabled": true,
-        "path": "/var/tmp/harness-git-guard/events.ndjson"
+        "path": ".harness/logs/pre-tool/events.ndjson"
     }
 }

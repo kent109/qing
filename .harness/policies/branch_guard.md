@@ -38,4 +38,4 @@ DENIED git push --force origin HEAD:main
 role=production
 reason=protected-branch-force-push
 next=请推送到 feat/* 分支并创建 Pull Request
-audit=/var/tmp/harness-git-guard/events.ndjson
+audit=.harness/logs/pre-tool/events.ndjson

@@ -1,9 +1,3 @@
-
----
-
-### 📐 `.harness/specs/review_spec.md`
-
-```markdown
 # review_spec — 代码审查规则与判定标准
 
 ## 职责边界
@@ -15,13 +9,13 @@
 
 | 规则 ID | 检查内容 | 严重级别 | 判定方式 |
 |---|---|---|---|
-| `SCOPE-OUT-OF-BOUNDS` | 变更文件超出需求文档“范围”声明的路径 | P1 | 路径前缀匹配 |
-| `SECURITY-CHECK-REMOVED` | 删除含 `hasPermission(` / `if (!` / `validate(` / `authenticate(` 的行 | P0 | diff 行级匹配 |
-| `DEBUG-OUTPUT` | 新增 `console.log` / `System.out.print` / `print(` / `debugger` | P1 | AST 或行匹配 |
+| `SCOPE-OUT-OF-BOUNDS` | 变更文件超出 `sentinel.scopeRoots` 声明的路径 | P1 | 路径前缀匹配（scopeRoots 由 `validate_doc.py` 从文档"范围"章节提取写入） |
+| `SECURITY-CHECK-REMOVED` | diff **删除行**中含 `hasPermission(` / `authenticate(` / `authorize(` / `checkToken(` / `requireRole(` / `isAuthenticated(` / `@PreAuthorize(` | P0 | diff 行级匹配 |
+| `DEBUG-OUTPUT` | 新增 `console.log` / `System.out.print` / `print(` / `debugger` | P1 | 行匹配 |
 | `TODO-FIXME` | 新增 `TODO` / `FIXME` / `XXX` 且无关联 issue 编号 | P2 | 行匹配 |
-| `EMPTY-CATCH` | 新增空 `catch` / `except` 块 | P0 | AST |
-| `EVAL-EXEC` | 新增 `eval(` / `exec(` | P0 | AST / 行匹配 |
-| `ANY-CAST`（TypeScript） | 新增 `as any` | P1 | AST |
+| `EMPTY-CATCH` | 已变更文件中存在空 `catch` / `except` 块（含"只删除 catch 体"形成的空块） | P0 | 新文件内容扫描 |
+| `EVAL-EXEC` | 新增 `eval(` / `exec(` | P0 | 行匹配 |
+| `ANY-CAST`（TypeScript） | 新增 `as any` | P1 | 行匹配 |
 
 机械规则命中 `P0` 或 `P1` → `mechanicalVerdict = fail`；仅 `P2` → `pass`（记录不阻断）。
 

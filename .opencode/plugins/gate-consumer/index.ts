@@ -24,20 +24,21 @@ export default async function GateConsumer() {
             if (!gated) return;
 
             // 在钩子内同步执行门禁脚本
-            const r = spawnSync("bash", ["-lc", cmd], {
-                cwd: process.cwd(),
-                encoding: "utf-8",
-            });
+            // Windows 无 bash/-lc 且无 `true` 命令，走默认 shell
+            const r =
+                process.platform === "win32"
+                    ? spawnSync(cmd, { cwd: process.cwd(), encoding: "utf-8", shell: true })
+                    : spawnSync("bash", ["-lc", cmd], { cwd: process.cwd(), encoding: "utf-8" });
 
-            if (r.status !== 0) {
-                const detail = (r.stdout || "") + (r.stderr || "");
+            if (r.error || r.status !== 0) {
+                const detail = ((r.error?.message || "") + (r.stdout || "") + (r.stderr || "")).trim();
                 throw new Error(
                     `${gated.name} 未通过，执行已阻断:\n${detail.slice(-2000)}`
                 );
             }
 
-            // 门禁通过：把原始命令替换为无操作，避免脚本被二次执行
-            output.args.command = "true";
+            // 门禁通过：把原始命令替换为跨平台无操作，避免脚本被二次执行
+            output.args.command = "cd .";
         },
     };
 }

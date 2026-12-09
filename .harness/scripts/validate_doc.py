@@ -30,6 +30,9 @@ from typing import Optional
 
 BLOCK, WARN, INFO = "BLOCK", "WARN", "INFO"
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sentinel import update as update_sentinel
+
 # ---------------------------------------------------------------------------
 # 默认规则（可被 --config 指定的 JSON 覆盖）
 # ---------------------------------------------------------------------------
@@ -72,7 +75,8 @@ DEFAULT_RULES = {
         r"\b(pytest|curl|npm|pnpm|yarn|python|bash|grep|SELECT|INSERT|UPDATE|DELETE)\b",
         r"\b(GET|POST|PUT|DELETE|PATCH)\s+/",  # HTTP 方法 + 路径
         r"(==|!=|>=|<=|>|<)\s*\d+",  # 数值比较
-        r"\b(返回|等于|匹配|包含|不超过|至少|至多|exit\s*code|断言)\b",
+        # 中文关键词不能用 \b 边界：中文两侧同为 \w，边界永不成立
+        r"(返回|等于|匹配|包含|不超过|至少|至多|\bexit\s+code\b|断言)",
     ],
 }
 
@@ -125,6 +129,55 @@ def extract_clarify_block(text: str) -> Optional[dict]:
         return json.loads(m.group(1))
     except json.JSONDecodeError as e:
         raise ValueError(f"clarify-request JSON 块解析失败: {e}") from e
+
+
+# ---------------------------------------------------------------------------
+# 范围提取（供 review_gate.py 的 SCOPE-OUT-OF-BOUNDS 检查消费）
+# ---------------------------------------------------------------------------
+def find_scope_content(text: str) -> Optional[str]:
+    """定位"范围"章节内容（标题常合并写作"范围 / 非目标"）；
+    bugfix 文档无范围章节时回退到修复方案。"""
+    normalized = {normalize_heading(k): v for k, v in parse_sections(text).items()}
+    for name, body in normalized.items():
+        if "范围" in name:
+            return body
+    for name, body in normalized.items():
+        if "修复方案" in name or "实现方案" in name:
+            return body
+    return None
+
+
+def extract_scope_roots(text: str) -> list[str]:
+    """从范围章节提取路径前缀。只认含 "/" 的路径形 token，跳过"非目标"行，
+    去掉 glob 尾部（app/backend/** -> app/backend），供 review_gate 前缀匹配。"""
+    content = find_scope_content(text)
+    if not content:
+        return []
+    lines = [l for l in content.splitlines() if "非目标" not in l]
+    scope = "\n".join(lines)
+    tokens = set(re.findall(r"`([^`]+)`", scope))
+    tokens.update(re.findall(r"(?:^|[\s('\"\[])((?:[\w.-]+/)+[\w*.-]+)", scope))
+    roots: list[str] = []
+    for t in sorted(tokens):
+        if "://" in t:
+            continue
+        t = re.sub(r"(/\*)+$", "", t).rstrip("*").rstrip("/")
+        if "/" in t and t not in roots:
+            roots.append(t)
+    return roots
+
+
+def record_scope_roots(path: Path) -> list[str]:
+    """文档通过校验后，将范围声明写入 sentinel，供 review_gate 越界检查消费。"""
+    roots = extract_scope_roots(path.read_text(encoding="utf-8"))
+
+    def _apply(state: dict) -> None:
+        state["taskId"] = path.stem
+        state["docPath"] = str(path).replace("\\", "/")
+        state["scopeRoots"] = roots
+
+    update_sentinel(_apply)
+    return roots
 
 
 # ---------------------------------------------------------------------------
@@ -271,6 +324,14 @@ def main() -> int:
             print(f"  [{BLOCK}] {b}")
         for w in warns:
             print(f"  [{WARN}]  {w}")
+        if not blocks:
+            # 单文档校验且通过时，把范围声明写入 sentinel（供 review_gate 越界检查）
+            roots = record_scope_roots(path)
+            if roots:
+                print(f"  [ OK ] scopeRoots 已写入 sentinel: {roots}")
+            else:
+                warns.append("范围章节未提取到任何路径声明，review_gate 将跳过越界检查")
+                print(f"  [{WARN}] 范围章节未提取到路径声明，scopeRoots 为空")
         if not blocks and not warns:
             print("  [ OK ] 全部通过")
         total_blocks += len(blocks)

@@ -40,25 +40,27 @@ gradle :app:assembleRelease
 ├── agents/            角色契约（planner/coder/reviewer/verifier），定义职责、权限边界、输出纪律
 ├── skills/            按需加载的多步工作流（requirement-writing、bug-analysis）
 ├── specs/             稳定规范，人和 Agent 共读（code_spec / test_spec / review_spec / request_clarify）
-├── policies/          程序化规则，补充收紧原生 permission（branch_guard.md 含机器可读 JSON 块）
+├── policies/          程序化规则，补充收紧原生 permission（branch_guard.md，配置在 configs/branch_guard_config.json）
 ├── sandbox/           沙箱控制平面（policy.json：可写路径、网络白名单、二进制黑名单）
-├── configs/           机器可读配置中心（code_metrics / doc_rules / build_stages / test_stages / deploy_targets / sandbox / archive）
+├── configs/           机器可读配置中心（code_metrics / doc_rules / build_stages / test_stages / deploy_targets / sandbox / branch_guard_config / archive）
 ├── scripts/           确定性执行脚本，全部以退出码驱动
-│   ├── pre_tool.py           shell 命令准入规则引擎
 │   ├── sandbox_run.py        Docker 沙箱执行入口
+│   ├── untrusted_wrap.py     外部不可信内容包装（防提示注入；仅脚本侧反馈文件证据使用，Agent 不手动调用）
 │   ├── validate_doc.py       需求/修复文档门禁
-│   ├── post_edit.py          编辑后代码度量门禁
+│   ├── plan_gate.py          计划门禁执行器（消费 validate_doc 退出码，驱动 planGate 转换）
 │   ├── review_gate.py        审查门禁（mechanical + finalize）
 │   ├── test_gate.py          变更范围感知的测试门禁
 │   ├── build_debug.py        串行打包执行器
-│   ├── post_task.py          coding 收尾（文档复核 + 打包 + 状态更新）
 │   ├── finalize_task.py      归档入口（三态 + 证据校验）
 │   ├── git_commit_push.py    安全 commit + push
 │   ├── deploy_gate.py        按技术栈拆分部署
 │   ├── deliver.py            交付编排（finalize → commit/push → deploy）
 │   ├── archive.py            交付物归档与保留策略清理
-│   └── check_metrics.py      post_edit.py 调用的度量实现
-├── hooks/             生命周期拦截逻辑（pre_tool / post_edit / post_task 的 Python 实现）
+│   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）
+├── hooks/             生命周期拦截逻辑的 Python 实现
+│   ├── pre_tool.py           shell 命令准入规则引擎（分支保护、注入检测、denyWrite）
+│   ├── post_edit.py          编辑后代码度量门禁
+│   └── post_task.py          coding 收尾（文档复核 + 打包 + 状态更新）
 ├── sessions/          会话级状态与瞬态反馈
 │   ├── sentinel-state.json   门禁状态机唯一事实来源
 │   ├── current_state.md      人读的轻量导航（post_task 和 finalize_task 重写）
@@ -82,7 +84,7 @@ gradle :app:assembleRelease
 
 ### 各阶段必读与必做
 
-**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/validate_doc.py --strict`，通过后主 Agent 才可将 `planGate` 设为 `approved`。
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 
@@ -90,7 +92,7 @@ gradle :app:assembleRelease
 
 **测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
 
-**打包**：执行 `scripts/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。编译错误由 `coder` 修复，环境类错误直接转人工。
+**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。编译错误由 `coder` 修复，环境类错误直接转人工。
 
 **归档与交付**：三态全绿后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
 

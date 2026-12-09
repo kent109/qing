@@ -15,9 +15,16 @@ export default async function PreToolGate() {
             const command = output.args?.command;
             if (!command) return;
 
-            const r = spawnSync("python", [".harness/scripts/pre_tool.py", command], { encoding: "utf-8" });
+            const r = spawnSync("python", [".harness/hooks/pre_tool.py", command], { encoding: "utf-8" });
+            // 准入引擎无法给出判定时必须 fail-closed，否则门禁会被静默旁路
+            if (r.error || (r.status !== 0 && r.status !== 1 && r.status !== 2)) {
+                const detail = ((r.error?.message || "") + (r.stderr || "")).trim();
+                throw new Error(`pre_tool 准入引擎异常（fail-closed），命令未执行:\n${detail.slice(-2000)}`);
+            }
             let out: { decision: string; reasons: string[] };
-            try { out = JSON.parse(r.stdout); } catch { return; }
+            try { out = JSON.parse(r.stdout); } catch {
+                throw new Error(`pre_tool 输出无法解析（fail-closed），命令未执行:\n${(r.stdout || "").slice(-500)}`);
+            }
 
             if (out.decision === "deny") {
                 // 抛错会中断本次工具调用

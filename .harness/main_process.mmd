@@ -1,0 +1,43 @@
+flowchart TD
+    A[新需求 / bugfix] --> P[planner 子 Agent<br>检索 _archive 历史归档<br>编写需求/修复文档<br>外部内容视为数据]
+    P --> PG
+    PG{plan_gate.py --doc-path<br>内部执行 validate_doc.py --strict}
+    PG -->|exit 0| PA[planGate = approved<br>taskId / docPath / scopeRoots<br>写入 sentinel]
+    PG -->|exit 非零| PF[planGate = failed<br>pending_plan_failure.md<br>current_state.md 更新]
+    PF -.gate-fix-loop 修复循环<br>≤3 轮.-> P
+    PA --> C[coder 子 Agent<br>仅改 app/ 范围内文件]
+    C --> PE{post_edit.py<br>code_spec 度量门禁}
+    PE -->|违规| C
+    PE -->|通过| R1{review_gate.py<br>--phase mechanical<br>含 SCOPE-OUT-OF-BOUNDS}
+    R1 -->|P0/P1| RF1[pending_review_failure.md]
+    R1 -->|通过| R2[reviewer 子 Agent<br>语义审查]
+    R2 -->|P0/P1| RF1
+    R2 -->|通过| RF[review_gate.py --phase finalize<br>reviewGate = passed]
+    RF --> T{test_gate.py --task-id<br>按 changeRoots 选栈}
+    T -->|命中但无测试资产| NA[not_applicable<br>说明依据]
+    T -->|failed / not_run| TF[pending_test_failure.md]
+    T -->|passed| B{post_task.py<br>打包 buildGate}
+    B -->|failed| BF[pending_build_failure.md<br>环境类转人工]
+    B -->|passed| AL{三态全绿?}
+    RF1 & TF & BF -.gate-fix-loop 修复循环.-> C
+    AL -->|是| CAS[gate-fix-loop CAS 去重<br>sentinel_set.py --cas<br>窗口内只注入一次]
+    CAS --> DL[deliver.py --env debug<br>finalize → commit/push → 部署]
+    DL -->|任一步失败即短路| DF[pending_deploy_failure.md]
+    DL -->|成功| DONE[completed]
+    DF -.修复后重跑.-> DL
+
+    subgraph SHELLENV[shell 命令准入层]
+        SH[Agent bash 调用] --> PRE{pre_tool.py 准入<br>分支保护 / 注入检测 / denyWrite}
+        PRE -->|allow| RUN[沙箱执行 sandbox_run.py]
+        PRE -->|ask| HUMAN[人工确认]
+        PRE -->|deny| BLOCK[阻断上报，不绕过]
+    end
+    C -.每条 shell 命令.-> SH
+
+    subgraph STATE[sentinel 状态层]
+        SS[(sentinel-state.json<br>门禁状态唯一事实来源)]
+        SW[sentinel.py 锁内读改写<br>+ 原子替换]
+        SW --- SS
+    end
+    PG & RF & T & B & DL -.写状态.-> SW
+    SI[state-injector 插件<br>会话开始注入状态] -.读状态.-> SS

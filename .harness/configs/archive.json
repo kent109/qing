@@ -1,0 +1,6 @@
+{
+    "archiveRoot": ".harness/_archive",
+    "maxArchives": 50,
+    "maxAgeDays": 180,
+    "onCleanup": "delete"
+}

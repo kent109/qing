@@ -17,14 +17,14 @@ git_commit_push.py — 安全 commit + push
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sentinel import exists as sentinel_exists, update as update_sentinel
+
 ROOT = Path(__file__).resolve().parents[2]
-SESSIONS = ROOT / ".harness/sessions"
-SENTINEL = SESSIONS / "sentinel-state.json"
 
 PROTECTED_BRANCHES = {"main", "master", "prod", "production", "develop"}
 
@@ -101,12 +101,8 @@ def commit_and_push(message: str, task_id: str) -> None:
             deny(f"git commit 失败:\n{r.stderr}")
         print(f"[OK] 已提交 {len(files)} 个文件。")
 
-    if SENTINEL.exists():
-        s = json.loads(SENTINEL.read_text(encoding="utf-8"))
-        s["changedFiles"] = files
-        SENTINEL.write_text(
-            json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+    if sentinel_exists():
+        update_sentinel(lambda s: s.update(changedFiles=files) or s)
 
     r = run(["git", "push"])
     if r.returncode != 0:
@@ -114,15 +110,10 @@ def commit_and_push(message: str, task_id: str) -> None:
     print("[OK] 已推送到远程。")
 
 
-def update_sentinel(task_id: str) -> None:
-    if not SENTINEL.exists():
+def mark_pushed(task_id: str) -> None:
+    if not sentinel_exists():
         return
-    sentinel = json.loads(SENTINEL.read_text(encoding="utf-8"))
-    sentinel["gitCommitted"] = True
-    sentinel["gitPushed"] = True
-    SENTINEL.write_text(
-        json.dumps(sentinel, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    update_sentinel(lambda s: s.update(gitCommitted=True, gitPushed=True) or s)
 
 
 def main() -> int:
@@ -134,7 +125,7 @@ def main() -> int:
     branch = preflight()
     print(f"[INFO] 当前分支: {branch}")
     commit_and_push(args.message, args.task_id)
-    update_sentinel(args.task_id)
+    mark_pushed(args.task_id)
     print(f"[PASS] commit + push 完成: {args.task_id}")
     return 0
 

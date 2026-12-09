@@ -18,6 +18,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sentinel import update as update_sentinel
 from untrusted_wrap import wrap as wrap_untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +26,6 @@ CONFIG = ROOT / ".harness/configs/test_stages.json"
 SESSIONS = ROOT / ".harness/sessions"
 RESULT_PATH = SESSIONS / "test-gate-result.json"
 FAILURE_PATH = SESSIONS / "pending_test_failure.md"
-SENTINEL = SESSIONS / "sentinel-state.json"
 
 
 def now_iso() -> str:
@@ -59,6 +59,15 @@ def match_roots(files: list[str], roots: list[str]) -> list[str]:
     return hits
 
 
+def has_test_assets(stage: dict) -> bool:
+    """栈内是否存在测试资产（如 testSources 命中的文件）。"""
+    cwd = (ROOT / stage["cwd"]).resolve()
+    for pat in stage.get("testSources", []):
+        if any(cwd.glob(pat)):
+            return True
+    return False
+
+
 def run_stage(stage: dict, hits: list[str]) -> dict:
     name = stage["name"]
     cwd = (ROOT / stage["cwd"]).resolve()
@@ -72,7 +81,17 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
             "exitCode": None,
         }
 
+    if not has_test_assets(stage):
+        return {
+            "name": name,
+            "status": "not_applicable",
+            "reason": "变更命中该栈，但栈内尚无测试资产（testSources 为空）",
+            "exitCode": None,
+        }
+
     cmd = stage.get("defaultCmd")
+    if sys.platform == "win32" and stage.get("defaultCmdWindows"):
+        cmd = stage["defaultCmdWindows"]
     scoped = stage.get("scopedCmd")
     if scoped and stage.get("selectorMode") == "files":
         cmd = [c.replace("{CHANGED_FILES}", " ".join(hits)) for c in scoped]
@@ -166,12 +185,7 @@ def main() -> int:
         json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    if SENTINEL.exists():
-        sentinel = json.loads(SENTINEL.read_text(encoding="utf-8"))
-        sentinel["testGate"] = overall
-        SENTINEL.write_text(
-            json.dumps(sentinel, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+    update_sentinel(lambda s: s.update(testGate=overall) or s)
 
     write_failure(results, args.task_id)
     print(json.dumps({"overall": overall}, ensure_ascii=False))

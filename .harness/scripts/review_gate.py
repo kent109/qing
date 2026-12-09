@@ -20,6 +20,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sentinel import load as load_sentinel, update as update_sentinel
 from untrusted_wrap import wrap as wrap_untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,24 +28,10 @@ SESSIONS = ROOT / ".harness/sessions"
 MECHANICAL = SESSIONS / "review-mechanical.json"
 SEMANTIC = SESSIONS / "review-semantic.json"
 FAILURE = SESSIONS / "pending_review_failure.md"
-SENTINEL = SESSIONS / "sentinel-state.json"
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-
-
-def load_sentinel() -> dict:
-    if not SENTINEL.exists():
-        return {}
-    return json.loads(SENTINEL.read_text(encoding="utf-8"))
-
-
-def save_sentinel(data: dict) -> None:
-    SESSIONS.mkdir(parents=True, exist_ok=True)
-    SENTINEL.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
 
 
 def changed_files() -> list[str]:
@@ -57,26 +44,33 @@ def changed_files() -> list[str]:
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
 
-def changed_lines(file: str) -> list[dict]:
-    """返回新增行的 (行号, 内容) 列表。"""
+def diff_lines(file: str) -> tuple[list[dict], list[dict]]:
+    """返回 (新增行, 删除行) 列表，每项为 {line, content}。"""
     r = subprocess.run(
         ["git", "diff", "-U0", "HEAD", "--", file],
         cwd=str(ROOT),
         capture_output=True,
         text=True,
     )
-    lines, new_lineno = [], 0
+    added: list[dict] = []
+    removed: list[dict] = []
+    new_lineno = old_lineno = 0
     for line in r.stdout.splitlines():
-        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)", line)
+        m = re.match(r"^@@ -\d+(?:,(\d+))? \+(\d+)", line)
         if m:
-            new_lineno = int(m.group(1)) - 1
+            old_lineno = int(m.group(1) or 1) - 1
+            new_lineno = int(m.group(2)) - 1
             continue
         if line.startswith("+") and not line.startswith("+++"):
             new_lineno += 1
-            lines.append({"line": new_lineno, "content": line[1:]})
-        elif not line.startswith("-"):
+            added.append({"line": new_lineno, "content": line[1:]})
+        elif line.startswith("-") and not line.startswith("---"):
+            old_lineno += 1
+            removed.append({"line": old_lineno, "content": line[1:]})
+        else:
             new_lineno += 1
-    return lines
+            old_lineno += 1
+    return added, removed
 
 
 def scope_roots() -> list[str]:
@@ -103,43 +97,57 @@ def check_scope(files: list[str], roots: list[str]) -> list[dict]:
     return findings
 
 
-SECURITY_PATTERNS = [
+# 删除行中命中即视为"移除了安全校验"（只匹配明确的校验/鉴权调用，
+# 不做 `if (!` 这类泛匹配——它会命中几乎所有新增/重构代码，P0 误报泛滥）
+SECURITY_REMOVAL_PATTERNS = [
     r"hasPermission\(",
-    r"if\s*\(\s*!",
-    r"validate\(",
     r"authenticate\(",
     r"authorize\(",
+    r"checkToken\(",
+    r"requireRole\(",
+    r"isAuthenticated\(",
+    r"@PreAuthorize\(",
 ]
 DEBUG_PATTERNS = [
     r"console\.log\(",
     r"System\.out\.print",
     r"System\.err\.print",
-    r"print\(",
+    r"\bprint\(",
     r"debugger",
 ]
 TODO_PATTERN = r"\b(TODO|FIXME|XXX)\b"
 EVAL_PATTERN = r"\b(eval|exec)\s*\("
+ANY_CAST_PATTERN = r"\bas\s+any\b"
 
 
-def check_lines(files: list[str]) -> list[dict]:
+def check_removed_lines(files: list[str]) -> list[dict]:
+    """SECURITY-CHECK-REMOVED：只检查 diff 删除行。"""
     findings = []
     for f in files:
-        lines = changed_lines(f)
-        for item in lines:
-            content = item["content"]
-            lineno = item["line"]
-
-            if any(re.search(p, content) for p in SECURITY_PATTERNS):
+        _, removed = diff_lines(f)
+        for item in removed:
+            if any(re.search(p, item["content"]) for p in SECURITY_REMOVAL_PATTERNS):
                 findings.append(
                     {
                         "severity": "P0",
                         "file": f,
-                        "line": lineno,
+                        "line": item["line"],
                         "ruleId": "SECURITY-CHECK-REMOVED",
                         "message": "变更删除了安全校验或鉴权相关逻辑。",
-                        "evidence": content.strip()[:160],
+                        "evidence": item["content"].strip()[:160],
                     }
                 )
+    return findings
+
+
+def check_added_lines(files: list[str]) -> list[dict]:
+    findings = []
+    for f in files:
+        added, _ = diff_lines(f)
+        contents = [i["content"] for i in added]
+        for idx, content in enumerate(contents):
+            lineno = added[idx]["line"]
+
             if any(re.search(p, content) for p in DEBUG_PATTERNS):
                 findings.append(
                     {
@@ -175,12 +183,65 @@ def check_lines(files: list[str]) -> list[dict]:
                         "evidence": content.strip()[:160],
                     }
                 )
+            if re.search(ANY_CAST_PATTERN, content):
+                findings.append(
+                    {
+                        "severity": "P1",
+                        "file": f,
+                        "line": lineno,
+                        "ruleId": "ANY-CAST",
+                        "message": "新增 TypeScript `as any` 断言。",
+                        "evidence": content.strip()[:160],
+                    }
+                )
+    return findings
+
+
+EMPTY_CATCH_PATTERNS = [
+    # Java/TS：catch (...) {} 或 { }
+    r"catch\s*\([^)]*\)\s*\{\s*\}",
+    # Python：except ...: 后紧跟 pass，或单行 except ...: pass
+    r"except\b[^\n:]*:\s*\n\s*pass\s*$",
+    r"except\b[^\n:]*:\s*pass\s*$",
+]
+
+
+def check_empty_catch(files: list[str]) -> list[dict]:
+    """EMPTY-CATCH：对已变更文件的当前内容全文扫描。
+    纯 diff 行级检测抓不到"只删了 catch 体"的空块，必须看新文件。"""
+    findings = []
+    for f in files:
+        path = ROOT / f
+        if not path.is_file():
+            continue  # 删除的文件无需检查
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for pat in EMPTY_CATCH_PATTERNS:
+            for m in re.finditer(pat, text, re.MULTILINE):
+                lineno = text.count("\n", 0, m.start()) + 1
+                findings.append(
+                    {
+                        "severity": "P0",
+                        "file": f,
+                        "line": lineno,
+                        "ruleId": "EMPTY-CATCH",
+                        "message": "存在空 catch/except 块。",
+                        "evidence": m.group(0).strip()[:160],
+                    }
+                )
     return findings
 
 
 def mechanical_phase() -> int:
     files = changed_files()
-    findings = check_scope(files, scope_roots()) + check_lines(files)
+    findings = (
+        check_scope(files, scope_roots())
+        + check_removed_lines(files)
+        + check_added_lines(files)
+        + check_empty_catch(files)
+    )
 
     # 包装来自 diff 的 evidence（属于被测代码，不可信）
     for f in findings:
@@ -265,9 +326,7 @@ def finalize_phase() -> int:
         if FAILURE.exists():
             FAILURE.unlink()
 
-    sentinel = load_sentinel()
-    sentinel["reviewGate"] = overall
-    save_sentinel(sentinel)
+    update_sentinel(lambda s: s.update(reviewGate=overall) or s)
     print(json.dumps({"phase": "finalize", "overall": overall}))
     return 0 if overall == "pass" else 1
 

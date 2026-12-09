@@ -23,10 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # untrusted_wrap.py 位于 .harness/scripts/，本文件在 hooks/，需把 scripts 目录也加入 sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from untrusted_wrap import wrap as wrap_untrusted
+from sentinel import update as update_sentinel
 
 ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
-SENTINEL = SESSIONS / "sentinel-state.json"
 CURRENT_STATE = SESSIONS / "current_state.md"
 BUILD_FAILURE = SESSIONS / "pending_build_failure.md"
 DOC_FEEDBACK = SESSIONS / "pending_feedback.md"
@@ -37,24 +37,6 @@ MAX_HISTORY = 5
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-
-
-def load_sentinel() -> dict:
-    if not SENTINEL.exists():
-        return {
-            "planGate": "pending",
-            "buildGate": "pending",
-            "testGate": "pending",
-            "history": [],
-        }
-    return json.loads(SENTINEL.read_text(encoding="utf-8"))
-
-
-def save_sentinel(state: dict) -> None:
-    SESSIONS.mkdir(parents=True, exist_ok=True)
-    SENTINEL.write_text(
-        json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
 
 
 # ---- 执行文档校验门禁 ----
@@ -174,15 +156,19 @@ def main() -> int:
     # 0. 文档门禁
     run_doc_gate(args.doc_path)
 
-    state = load_sentinel()
-    state["taskId"] = args.task_id
+    # 1. 锁内认领任务：仅 planGate == approved 时写入 taskId 并置 buildGate=running
+    claim = {"approved": False}
 
-    if state.get("planGate") != "approved":
+    def _claim(state: dict) -> None:
+        claim["approved"] = state.get("planGate") == "approved"
+        if claim["approved"]:
+            state["taskId"] = args.task_id
+            state["buildGate"] = "running"
+
+    state = update_sentinel(_claim)
+    if not claim["approved"]:
         print(f"[DENY] planGate={state.get('planGate')}，未批准的计划不允许进入打包。")
         return 1
-
-    state["buildGate"] = "running"
-    save_sentinel(state)
 
     if args.skip_build:
         build = {"overall": "skipped", "stages": [], "artifacts": []}
@@ -199,27 +185,32 @@ def main() -> int:
         ],
         "logPath": build.get("logPath"),
     }
-    state.setdefault("history", []).insert(0, record)
-    state["history"] = state["history"][:MAX_HISTORY]
+
+    # 2. 锁内写入打包结果
+    def _finish(state: dict) -> None:
+        state.setdefault("history", []).insert(0, record)
+        state["history"] = state["history"][:MAX_HISTORY]
+        if build.get("overall") == "passed":
+            state["buildGate"] = "passed"
+            state["lastArtifacts"] = build.get("artifacts", [])
+            state["lastBuildLog"] = build.get("logPath")
+        else:
+            state["buildGate"] = "failed"
+            state["lastArtifacts"] = []
+
+    state = update_sentinel(_finish)
 
     if build.get("overall") == "passed":
-        state["buildGate"] = "passed"
-        state["lastArtifacts"] = build.get("artifacts", [])
-        state["lastBuildLog"] = build.get("logPath")
         if BUILD_FAILURE.exists():
             BUILD_FAILURE.unlink()
         update_current_state(args.task_id, state)
-        save_sentinel(state)
         print(
             f"[PASS] 打包成功，产物 {len(state['lastArtifacts'])} 个，进入 built 阶段。"
         )
         return 0
 
-    state["buildGate"] = "failed"
-    state["lastArtifacts"] = []
     write_build_failure(args.task_id, build)
     update_current_state(args.task_id, state)
-    save_sentinel(state)
     print("[FAIL] 打包失败，详情见 .harness/sessions/pending_build_failure.md")
     return 1
 
