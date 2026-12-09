@@ -110,5 +110,20 @@
   ],
   "lastBuildLog": ".harness\\logs\\build-20261209-201952.log",
   "status": "completed",
-  "completedAt": "2026-12-09T20:21:43+08:00"
+  "completedAt": "2026-12-09T20:21:43+08:00",
+  "changedFiles": [
+    ".harness/_archive/BUG-20261209-0001-hello-db-degraded/BUG-20261209-0001-hello-db-degraded.md",
+    ".harness/_archive/BUG-20261209-0001-hello-db-degraded/manifest.json",
+    ".harness/_archive/BUG-20261209-0001-hello-db-degraded/review-gate-result.json",
+    ".harness/_archive/BUG-20261209-0001-hello-db-degraded/review-semantic.json",
+    ".harness/_archive/BUG-20261209-0001-hello-db-degraded/test-gate-result.json",
+    ".harness/sessions/current_state.md",
+    ".harness/sessions/review-gate-result.json",
+    ".harness/sessions/review-mechanical.json",
+    ".harness/sessions/review-semantic.json",
+    ".harness/sessions/sentinel-state.json",
+    ".harness/sessions/sentinel.lock",
+    ".harness/sessions/test-gate-result.json",
+    "app/backend/src/main/java/com/gemform/qing/web/HelloController.java"
+  ]
 }
