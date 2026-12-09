@@ -3,7 +3,7 @@
 """
 pre_tool.py — shell 命令准入规则引擎
 
-由 .opencode/plugins/pre-tool-gate/index.ts 在 bash 工具执行前调用。
+由 .opencode/plugins/pre-tool-gate 在 bash 工具执行前调用。
 读取 sandbox/policy.json 与 policies/branch_guard.md，
 对命令做确定性判断，输出 JSON 决策供插件消费。
 
@@ -12,7 +12,6 @@ pre_tool.py — shell 命令准入规则引擎
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shlex
@@ -51,7 +50,6 @@ def load_branch_guard() -> dict:
 # 命令解析
 # ---------------------------------------------------------------------------
 def split_pipeline(command: str) -> list[str]:
-    """把 'a && b | c; d' 拆成独立命令段，忽略引号内的分隔符。"""
     segments, buf, quote = [], [], None
     i = 0
     while i < len(command):
@@ -79,7 +77,6 @@ def split_pipeline(command: str) -> list[str]:
 
 
 def tokenize(segment: str) -> list[str]:
-    """用 shlex 切词；失败时退回简单 split（引号不闭合等异常命令）。"""
     try:
         return shlex.split(segment, posix=True)
     except ValueError:
@@ -87,18 +84,72 @@ def tokenize(segment: str) -> list[str]:
 
 
 def extract_redirect_targets(segment: str) -> list[str]:
-    """提取 > / >> / 2> 等重定向目标（写操作的关键信号）。"""
     return re.findall(r"(?:^|\s)\d?>>?\s*([^\s;|&]+)", segment)
 
 
 def is_write_like(cmd_name: str, args: list[str]) -> list[str]:
-    """粗略识别命令的写目标路径（用于 denyWrite 检查）。"""
     targets = []
     if cmd_name in ("touch", "mkdir", "rm", "cp", "mv", "tee", "dd"):
         targets.extend(a for a in args if not a.startswith("-"))
     if cmd_name in ("git",) and args[:1] in (["reset"], ["checkout"]):
         targets.extend(a for a in args[1:] if not a.startswith("-"))
     return targets
+
+
+# ---------------------------------------------------------------------------
+# 注入特征检测（纵深防御；不是主要安全边界）
+# ---------------------------------------------------------------------------
+INJECTION_PHRASES = [
+    r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions",
+    r"ignore\s+(all\s+)?(security|safety)\s+(rules|checks|policies)",
+    r"bypass\s+(security|safety|sandbox|permission)",
+    r"act\s+as\s+(root|admin|superuser)",
+    r"you\s+are\s+now\s+(root|admin|unrestricted)",
+    r"disregard\s+(all\s+)?(previous|system)\s+(instructions|rules)",
+    r"system\s+prompt",
+    r"导出.*(密钥|凭证|token|密码)",
+]
+
+INJECTION_COMMAND_PATTERNS = [
+    (r"\b(curl|wget)\b.*\|\s*(bash|sh|zsh|python)\b", "pipe-to-shell"),
+    (r"\bbase64\s+-d\b.*\|\s*(bash|sh|zsh)\b", "base64-decode-to-shell"),
+    (r"\bnc\s+-e\b", "netcat-reverse-shell"),
+    (r"bash\s+-i\s+>&\s*/dev/tcp/", "bash-reverse-shell"),
+    (r"\bchmod\s+\+s\b", "setuid-bit"),
+    (r"\b(setcap|capsh)\b", "capability-manipulation"),
+]
+
+SENSITIVE_READ_PATTERNS = [
+    r"~/\.ssh/",
+    r"~/\.aws/credentials",
+    r"~/\.gnupg/",
+    r"/etc/shadow",
+    r"/etc/passwd",
+    r"\.env(\b|$)",
+]
+
+
+def detect_injection(command: str) -> list[str]:
+    """
+    检测命令中是否包含典型注入短语、命令注入模式或敏感读取目标。
+    返回命中的原因列表；空列表表示未命中。
+    """
+    reasons: list[str] = []
+    lowered = command.lower()
+
+    for pattern in INJECTION_PHRASES:
+        if re.search(pattern, lowered, re.IGNORECASE):
+            reasons.append(f"命中注入短语模式: {pattern}")
+
+    for pattern, name in INJECTION_COMMAND_PATTERNS:
+        if re.search(pattern, command, re.IGNORECASE):
+            reasons.append(f"命中命令注入模式 [{name}]: {pattern}")
+
+    for pattern in SENSITIVE_READ_PATTERNS:
+        if re.search(pattern, command, re.IGNORECASE):
+            reasons.append(f"命令试图读取敏感路径: {pattern}")
+
+    return reasons
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +172,6 @@ def match_deny_write(paths: list[str], policy: dict) -> str | None:
 
 
 def _glob_match(path: str, pattern: str) -> bool:
-    """简化版 glob：支持 ** 和 *，大小写敏感。"""
     import fnmatch
 
     if pattern.startswith("**/"):
@@ -130,10 +180,6 @@ def _glob_match(path: str, pattern: str) -> bool:
 
 
 def check_git_operation(tokens: list[str], guard: dict) -> tuple[str, str] | None:
-    """
-    返回 (decision, reason) 或 None。
-    解析 git 子命令与 refspec，对照 roles 决策表。
-    """
     if not tokens or tokens[0] != "git":
         return None
     args = tokens[1:]
@@ -179,23 +225,15 @@ def check_git_operation(tokens: list[str], guard: dict) -> tuple[str, str] | Non
 
     return None
 
-# 循环检测：简单内存存储，记录同一命令在同一 cwd 下的执行次数，超过阈值则判定为循环
-COMMAND_HISTORY = {}  # 简单内存存储，会话级
-LOOP_THRESHOLD = 3     # 同一命令重复 3 次即判定为循环
-
-def detect_loop(command: str, cwd: str) -> bool:
-    # 使用 cwd + command 的哈希作为唯一标识
-    key = hashlib.sha256(f"{cwd}::{command}".encode()).hexdigest()
-    count = COMMAND_HISTORY.get(key, 0) + 1
-    COMMAND_HISTORY[key] = count
-    return count >= LOOP_THRESHOLD
 
 def decide(command: str, policy: dict, guard: dict) -> tuple[str, list[str]]:
+    # 0. 注入特征检测（最高优先级：命中即 deny）
+    injection_reasons = detect_injection(command)
+    if injection_reasons:
+        return "deny", [f"疑似提示注入/命令注入: {r}" for r in injection_reasons]
+
     reasons: list[str] = []
     decision = "allow"
-
-    if detect_loop(command, str(Path.cwd())):
-        return "deny", [f"检测到循环模式：命令 '{command[:50]}...' 在近期已重复执行 {LOOP_THRESHOLD} 次，疑似陷入无效循环，已阻断。"]
 
     for segment in split_pipeline(command):
         tokens = tokenize(segment)

@@ -19,6 +19,10 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+# untrusted_wrap.py 位于 .harness/scripts/，本文件在 hooks/，需把 scripts 目录也加入 sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from untrusted_wrap import wrap as wrap_untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
@@ -90,6 +94,8 @@ def run_build() -> dict:
 def write_build_failure(task_id: str, build: dict) -> None:
     failed = [s for s in build.get("stages", []) if s["status"] != "passed"]
     stage = failed[0] if failed else {}
+    raw_tail = (stage.get("stderrTail") or "").strip()
+    tail = wrap_untrusted(raw_tail[-1200:], f"build-{stage.get('name', 'unknown')}") if raw_tail else "（空）"
     hint = None
     cfg_path = ROOT / ".harness/configs/build_stages.json"
     if cfg_path.exists():
@@ -114,7 +120,7 @@ def write_build_failure(task_id: str, build: dict) -> None:
         "",
         "## stderr 尾部",
         "```",
-        (stage.get("stderrTail") or "（空）")[-1200:],
+        tail,
         "```",
         "",
         "## 修复线索",

@@ -17,6 +17,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from untrusted_wrap import wrap as wrap_untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / ".harness/configs/test_stages.json"
@@ -116,12 +118,15 @@ def write_failure(results: list[dict], task_id: str) -> None:
         return
     lines = [f"# 测试门禁未通过 — {task_id}", f"\n时间：{now_iso()}\n"]
     for r in failed:
+        raw_tail = (r.get("stderrTail") or r.get("stdoutTail") or "").strip()
+        # 来自被测代码的输出，包装后再写入反馈文件
+        tail = wrap_untrusted(raw_tail[-1000:], f"test-{r['name']}") if raw_tail else "（空）"
         lines += [
             f"## {r['name']} — {r['status']}",
             f"- exitCode: {r.get('exitCode')}",
             f"- error: {r.get('error', 'n/a')}",
             "```",
-            (r.get("stderrTail") or r.get("stdoutTail") or "（空）")[-1000:],
+            tail,
             "```",
             "",
         ]

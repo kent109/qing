@@ -1,66 +1,201 @@
 {
-    "permissions": {
-        "bash": {
-            "*": "ask",
-            "git *": "allow",
-            "npm *": "allow",
-            "rm *": "deny",
-            "curl *": "deny"
-        }
-    },
-    "mcps": {},
+    "$schema": "https://opencode.ai/config.json",
+    "model": "anthropic/claude-sonnet-5-5",
     "instructions": [
-        ".harness/specs/code_spec.md",
-        ".harness/specs/test_spec.md",
-        ".harness/configs/branch_guard_config.json",
-        ".harness/policies/branch_guard.md"
+        ".harness/specs/CODE_SPEC.md",
+        ".harness/specs/TEST_SPEC.md",
+        ".harness/specs/REVIEW_SPEC.md"
+    ],
+    "permissions": [
+        {
+            "action": "read",
+            "resource": "**",
+            "effect": "allow"
+        },
+        {
+            "action": "read",
+            "resource": ".env",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**/.env",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**/*.pem",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**/*.key",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": "app/**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness/specs/**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness/policies/**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness/sandbox/**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness/sessions/sentinel-state.json",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": "deploy/**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": "**",
+            "effect": "deny"
+        },
+        {
+            "action": "shell",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "shell",
+            "resource": "rm *",
+            "effect": "deny"
+        },
+        {
+            "action": "shell",
+            "resource": "rm -rf *",
+            "effect": "deny"
+        },
+        {
+            "action": "shell",
+            "resource": "git push *",
+            "effect": "deny"
+        },
+        {
+            "action": "shell",
+            "resource": "git push --force *",
+            "effect": "deny"
+        },
+        {
+            "action": "shell",
+            "resource": "git reset --hard *",
+            "effect": "ask"
+        },
+        {
+            "action": "shell",
+            "resource": "curl *",
+            "effect": "ask"
+        },
+        {
+            "action": "shell",
+            "resource": "wget *",
+            "effect": "ask"
+        },
+        {
+            "action": "subagent",
+            "resource": "planner",
+            "effect": "allow"
+        },
+        {
+            "action": "subagent",
+            "resource": "coder",
+            "effect": "allow"
+        },
+        {
+            "action": "subagent",
+            "resource": "reviewer",
+            "effect": "allow"
+        },
+        {
+            "action": "subagent",
+            "resource": "verifier",
+            "effect": "allow"
+        },
+        {
+            "action": "subagent",
+            "resource": "*",
+            "effect": "deny"
+        }
     ],
     "session": {
         "retry": {
             "maxAttempts": 5
         }
     },
-    "agent": {
-        "build": {
-            "permission": {
-                "task": {
-                    "*": "deny",
-                    "reviewer": "allow",
-                    "verifier": "allow",
-                    "coder": "allow"
-                }
+    "compaction": {
+        "auto": true,
+        "keep": {
+            "tokens": 24000
+        },
+        "buffer": "20%",
+        "background": true
+    },
+    "mcp": {
+        "servers": {
+            "csdn": {
+                "type": "local",
+                "command": [
+                    "npx",
+                    "-y",
+                    "csdn-mcp"
+                ],
+                "environment": {
+                    "CSDN_COOKIE": "{env:CSDN_COOKIE}",
+                    "CSDN_USERNAME": "{env:CSDN_USERNAME}"
+                },
+                "enabled": false
             }
         }
     },
+    "agent": {
+        "build": {
+            "permissions": [
+                {
+                    "action": "subagent",
+                    "resource": "planner",
+                    "effect": "allow"
+                },
+                {
+                    "action": "subagent",
+                    "resource": "coder",
+                    "effect": "allow"
+                },
+                {
+                    "action": "subagent",
+                    "resource": "reviewer",
+                    "effect": "allow"
+                },
+                {
+                    "action": "subagent",
+                    "resource": "verifier",
+                    "effect": "allow"
+                },
+                {
+                    "action": "subagent",
+                    "resource": "*",
+                    "effect": "deny"
+                }
+            ]
+        }
+    },
     "plugins": [
-        {
-            "package": "./.opencode/plugins/state-injector",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/sandbox-bridge",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/metrics-gate",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/pre-tool-gate",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/task-gate",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/gate-consumer",
-            "options": {}
-        },
-        {
-            "package": "./.opencode/plugins/gate-fix-loop",
-            "options": {}
-        },
+        "opencode-context-persistence",
         {
             "package": "@crystalfluxay/opencode-rate-limiter",
             "options": {
@@ -85,7 +220,7 @@
         {
             "package": "opencode-auto-resume",
             "options": {
-                "chunkTimeoutMs": 300000,
+                "chunkTimeoutMs": 180000,
                 "maxRetries": 3,
                 "baseBackoffMs": 1000
             }

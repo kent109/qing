@@ -19,6 +19,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from untrusted_wrap import wrap as wrap_untrusted
 
 ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
@@ -179,6 +181,13 @@ def check_lines(files: list[str]) -> list[dict]:
 def mechanical_phase() -> int:
     files = changed_files()
     findings = check_scope(files, scope_roots()) + check_lines(files)
+
+    # 包装来自 diff 的 evidence（属于被测代码，不可信）
+    for f in findings:
+        raw = (f.get("evidence") or "").strip()
+        if raw:
+            f["evidence"] = wrap_untrusted(raw[:500], f"diff-{f['ruleId']}")
+
     blocks = [f for f in findings if f["severity"] in ("P0", "P1")]
     result = {
         "phase": "mechanical",
@@ -237,11 +246,18 @@ def finalize_phase() -> int:
         blocks = [f for f in all_findings if f.get("severity") in ("P0", "P1")]
         lines = [f"# 代码审查未通过 — {result['taskId']}", f"\n时间：{now_iso()}\n"]
         for f in blocks:
+            raw_evidence = (f.get("evidence") or "").strip()
+            evidence = (
+                wrap_untrusted(raw_evidence[:500], f"review-{f['ruleId']}")
+                if raw_evidence
+                else "n/a"
+            )
             lines += [
                 f"## {f['severity']} — {f['ruleId']}",
                 f"- 位置：`{f['file']}:{f['line']}`",
                 f"- 说明：{f['message']}",
-                f"- 证据：`{f.get('evidence', 'n/a')}`",
+                "",
+                evidence,
                 "",
             ]
         FAILURE.write_text("\n".join(lines), encoding="utf-8")
