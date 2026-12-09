@@ -59,7 +59,10 @@ def collect_artifacts(cwd: Path, patterns: list[str]) -> list[str]:
 def run_stage(stage: dict, log_fh) -> dict:
     name = stage["name"]
     cwd = (ROOT / stage["cwd"]).resolve()
-    cmd = resolve_cmd(stage["cmd"], cwd)
+    # 与 test_stages 的 defaultCmdWindows 模式对齐：Windows 优先用 cmdWindows
+    # （AGENTS.md 约定 Windows 直接用 gradle，不用 ./gradlew）
+    base_cmd = stage.get("cmdWindows") or stage["cmd"]
+    cmd = resolve_cmd(base_cmd, cwd)
     timeout = stage.get("timeout", 300)
 
     log_fh.write(f"\n===== [{name}] {now_iso()} =====\n")
