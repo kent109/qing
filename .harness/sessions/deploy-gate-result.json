@@ -1,0 +1,22 @@
+{
+  "overall": "passed",
+  "env": "debug",
+  "changedFiles": [
+    ".harness/sessions/sentinel-state.json"
+  ],
+  "targets": [
+    {
+      "name": "backend",
+      "status": "not_applicable"
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable"
+    },
+    {
+      "name": "android",
+      "status": "not_applicable"
+    }
+  ],
+  "finishedAt": "2026-12-09T20:22:20+08:00"
+}
