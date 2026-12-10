@@ -1,4 +1,6 @@
-// .opencode/plugins/gate-consumer/index.ts
+﻿// .opencode/plugins/gate-consumer/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 门禁消费插件：拦截门禁脚本命令并同步执行，通过后把原命令替换为无操作，避免二次执行
 
@@ -14,7 +16,7 @@ const GATED_SCRIPTS = [
     { pattern: /build_debug\.py/, name: "buildGate" },
 ];
 
-export default async function GateConsumer() {
+async function GateConsumer() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
             if (input.tool !== "bash") return;
@@ -42,3 +44,9 @@ export default async function GateConsumer() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "gate-consumer",
+  setup: GateConsumer,
+};

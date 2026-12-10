@@ -41,11 +41,6 @@
                 ":app:assembleDebug",
                 "--no-daemon"
             ],
-            "cmdWindows": [
-                "gradle",
-                ":app:assembleDebug",
-                "--no-daemon"
-            ],
             "timeout": 600,
             "artifacts": [
                 "app/build/outputs/apk/debug/*.apk"

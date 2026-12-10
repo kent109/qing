@@ -1,4 +1,6 @@
-// .opencode/plugins/pre-tool-gate/index.ts
+﻿// .opencode/plugins/pre-tool-gate/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 工具前置门禁插件：bash 命令执行前先过 .harness/scripts/pre_tool.py 危险模式检查
 
@@ -8,7 +10,7 @@ import { spawnSync } from "node:child_process";
 type ToolHookInput = { tool: string; sessionID: string; callID: string };
 type BeforeOutput = { args: Record<string, any> };
 
-export default async function PreToolGate() {
+async function PreToolGate() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
             if (input.tool !== "bash") return;
@@ -40,3 +42,9 @@ export default async function PreToolGate() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "pre-tool-gate",
+  setup: PreToolGate,
+};

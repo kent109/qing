@@ -8,16 +8,10 @@
                 "test",
                 "--no-daemon"
             ],
-            "defaultCmdWindows": [
-                "mvn",
-                "test",
-                "--no-daemon"
-            ],
             "scopedCmd": [
                 "mvn",
                 "test",
-                "-Dtest=",
-                "{SELECTOR}",
+                "-Dtest={SELECTOR}",
                 "--no-daemon"
             ],
             "selectorMode": "class",
@@ -62,11 +56,6 @@
             "cwd": "app/android",
             "defaultCmd": [
                 "./gradlew",
-                ":app:testDebugUnitTest",
-                "--no-daemon"
-            ],
-            "defaultCmdWindows": [
-                "gradle",
                 ":app:testDebugUnitTest",
                 "--no-daemon"
             ],

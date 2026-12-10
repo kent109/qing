@@ -59,9 +59,8 @@ def collect_artifacts(cwd: Path, patterns: list[str]) -> list[str]:
 def run_stage(stage: dict, log_fh) -> dict:
     name = stage["name"]
     cwd = (ROOT / stage["cwd"]).resolve()
-    # 与 test_stages 的 defaultCmdWindows 模式对齐：Windows 优先用 cmdWindows
-    # （AGENTS.md 约定 Windows 直接用 gradle，不用 ./gradlew）
-    base_cmd = stage.get("cmdWindows") or stage["cmd"]
+    # 命令统一为 POSIX 写法（./gradlew），Windows 适配由 resolve_cmd 完成
+    base_cmd = stage["cmd"]
     cmd = resolve_cmd(base_cmd, cwd)
     timeout = stage.get("timeout", 300)
 

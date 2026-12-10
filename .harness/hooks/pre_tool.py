@@ -278,6 +278,7 @@ SENSITIVE_READ_PATTERNS = [
 SENSITIVE_ASK_PATTERNS = [
     r"\.env(\b|$)",
     r"local\.properties(\b|$)",
+    r"CSDN_COOKIE",
 ]
 
 

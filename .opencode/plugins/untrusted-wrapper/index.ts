@@ -1,4 +1,6 @@
-// .opencode/plugins/untrusted-wrapper/index.ts
+﻿// .opencode/plugins/untrusted-wrapper/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 外部不可信数据包装插件：拦截工具执行结果，若来源为外部不可信来源，则用 <untrusted-data> 包装输出
 
@@ -49,7 +51,7 @@ function wrap(content: string, source: string): string {
     ].join("\n");
 }
 
-export default async function UntrustedWrapper() {
+async function UntrustedWrapper() {
     return {
         "tool.execute.after": async (
             input: ToolAfterInput,
@@ -68,3 +70,9 @@ export default async function UntrustedWrapper() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "untrusted-wrapper",
+  setup: UntrustedWrapper,
+};

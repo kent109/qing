@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sentinel import update as update_sentinel
 from untrusted_wrap import wrap as wrap_untrusted
+from build_debug import resolve_cmd
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / ".harness/configs/test_stages.json"
@@ -68,6 +69,32 @@ def has_test_assets(stage: dict) -> bool:
     return False
 
 
+def class_selectors(stage_cwd: str, hits: list[str]) -> list[str]:
+    """class 模式选择器：从变更文件推导测试类全限定名（逗号分隔给 surefire）。
+
+    安全语义：仅当全部命中文件都能映射到测试类时才返回非空——
+    命中 src/main 主代码（或其他无法映射的文件）时返回空列表，
+    走 defaultCmd 全量测试，避免定向运行漏测主代码变更的影响面。
+    """
+    prefix = stage_cwd.strip("/") + "/"
+    selectors = []
+    for f in hits:
+        rel = f[len(prefix):] if f.startswith(prefix) else f
+        if rel.startswith("src/main/"):
+            return []
+        picked = None
+        for marker in ("src/test/java/", "src/test/kotlin/"):
+            i = rel.find(marker)
+            if i >= 0 and rel.endswith((".java", ".kt")):
+                seg = rel[i + len(marker):]
+                picked = seg.rsplit(".", 1)[0].replace("/", ".")
+                break
+        if not picked:
+            return []  # 存在无法映射的变更文件 → 全量
+        selectors.append(picked)
+    return selectors
+
+
 def run_stage(stage: dict, hits: list[str]) -> dict:
     name = stage["name"]
     cwd = (ROOT / stage["cwd"]).resolve()
@@ -90,12 +117,19 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
         }
 
     cmd = stage.get("defaultCmd")
-    if sys.platform == "win32" and stage.get("defaultCmdWindows"):
-        cmd = stage["defaultCmdWindows"]
     scoped = stage.get("scopedCmd")
+    selector = None
     if scoped and stage.get("selectorMode") == "files":
         cmd = [c.replace("{CHANGED_FILES}", " ".join(hits)) for c in scoped]
         cmd = " ".join(cmd).split()
+    elif scoped and stage.get("selectorMode") == "class":
+        selectors = class_selectors(stage["cwd"], hits)
+        if selectors:
+            selector = ",".join(selectors)
+            cmd = [c.replace("{SELECTOR}", selector) for c in scoped]
+            cmd = " ".join(cmd).split()
+    # OS 适配：Windows 下 ./gradlew → gradlew.bat、mvn/pnpm → which 解析全路径
+    cmd = resolve_cmd(cmd, cwd)
 
     try:
         r = subprocess.run(
@@ -106,6 +140,7 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
             "name": name,
             "status": "failed",
             "exitCode": None,
+            "selector": selector,
             "error": f"超时 {timeout}s",
             "stderrTail": "",
         }
@@ -114,6 +149,7 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
             "name": name,
             "status": "not_run",
             "exitCode": None,
+            "selector": selector,
             "error": f"启动失败: {e}",
             "stderrTail": "",
         }
@@ -123,10 +159,11 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
             "name": name,
             "status": "failed",
             "exitCode": r.returncode,
+            "selector": selector,
             "stdoutTail": r.stdout[-1200:],
             "stderrTail": r.stderr[-1200:],
         }
-    return {"name": name, "status": "passed", "exitCode": 0}
+    return {"name": name, "status": "passed", "exitCode": 0, "selector": selector}
 
 
 def write_failure(results: list[dict], task_id: str) -> None:

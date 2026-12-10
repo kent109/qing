@@ -1,4 +1,6 @@
-// .opencode/plugins/sandbox-bridge/index.ts
+﻿// .opencode/plugins/sandbox-bridge/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 沙箱桥接插件：将 bash 命令改写为通过 .harness/scripts/sandbox_run.py 执行
 // sandbox_run.py 负责：读 policy.json → 起隔离环境 → 执行 → 回传 stdout/stderr/exit code
@@ -32,7 +34,7 @@ function resolvePython(): string {
     return "python3";
 }
 
-export default async function SandboxBridge() {
+async function SandboxBridge() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
             if (input.tool !== "bash") return;
@@ -55,3 +57,9 @@ export default async function SandboxBridge() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "sandbox-bridge",
+  setup: SandboxBridge,
+};

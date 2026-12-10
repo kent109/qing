@@ -1,4 +1,6 @@
-// .opencode/plugins/task-gate/index.ts
+﻿// .opencode/plugins/task-gate/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 任务门禁插件：拦截 post_task.py 命令，补全 taskId/doc-path，并同步执行门禁检查
 
@@ -12,7 +14,7 @@ type BeforeOutput = { args: Record<string, any> };
 
 const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
 
-export default async function TaskGate() {
+async function TaskGate() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
             if (input.tool !== "bash") return;
@@ -57,3 +59,9 @@ export default async function TaskGate() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "task-gate",
+  setup: TaskGate,
+};

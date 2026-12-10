@@ -1,4 +1,6 @@
-// .opencode/plugins/state-injector/index.ts
+﻿// .opencode/plugins/state-injector/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 状态注入插件：在每个会话的 system 消息中注入上次会话的 current_state.md 和 sentinel 门禁状态摘要，帮助 coder 理解当前任务状态和阻塞点。
 
@@ -125,7 +127,7 @@ function buildRuntimeInjection(): string {
     return parts.join("\n\n");
 }
 
-export default async function StateInjector(ctx: PluginCtx) {
+async function StateInjector(ctx: PluginCtx) {
     const { session } = ctx;
 
     // 压缩前：把 AGENTS.md 核心规则 + 门禁状态 + 优先级声明注入摘要器
@@ -170,3 +172,9 @@ export default async function StateInjector(ctx: PluginCtx) {
         }
     );
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "state-injector",
+  setup: StateInjector,
+};

@@ -1,6 +1,6 @@
 {
     "$schema": "https://opencode.ai/config.json",
-    "model": "anthropic/claude-sonnet-5-5",
+    "model": "longcat25/LongCat-2.5",
     "instructions": [
         ".harness/specs/CODE_SPEC.md",
         ".harness/specs/TEST_SPEC.md",
@@ -236,27 +236,6 @@
     },
     "plugins": [
         "opencode-context-persistence",
-        {
-            "package": "@crystalfluxay/opencode-rate-limiter",
-            "options": {
-                "fallbackMode": "cycle",
-                "fallbackModels": [
-                    {
-                        "providerId": "openai",
-                        "modelId": "gpt-4o"
-                    },
-                    {
-                        "providerId": "anthropic",
-                        "modelId": "claude-sonnet-5-5"
-                    }
-                ],
-                "retryPolicy": {
-                    "maxRetries": 3,
-                    "strategy": "exponential",
-                    "baseDelayMs": 1000
-                }
-            }
-        },
         {
             "package": "opencode-auto-resume",
             "options": {

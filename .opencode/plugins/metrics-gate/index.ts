@@ -1,4 +1,6 @@
-// .opencode/plugins/metrics-gate/index.ts
+﻿// .opencode/plugins/metrics-gate/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 度量门禁插件：Python 文件编辑完成后运行 .harness/scripts/post_edit.py 检查 code_spec 度量
 
@@ -11,7 +13,7 @@ type AfterOutput = { title: string; output: string; metadata: Record<string, any
 
 const FILE_TOOLS = ["edit", "write", "patch"];
 
-export default async function MetricsGate() {
+async function MetricsGate() {
     // after 钩子拿不到 args，先在 before 阶段按 callID 记录被编辑的文件路径
     const pending = new Map<string, string>();
 
@@ -48,3 +50,9 @@ export default async function MetricsGate() {
         },
     };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "metrics-gate",
+  setup: MetricsGate,
+};

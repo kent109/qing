@@ -1,4 +1,6 @@
-// .opencode/plugins/gate-fix-loop/index.ts
+﻿// .opencode/plugins/gate-fix-loop/index.ts
+
+// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
 // 门禁阻断循环修复插件：监听idle钩子，门禁检查完成后判断是否阻断，在主Agent中编排循环修复，避免在子会话中重复执行。
 
@@ -257,7 +259,7 @@ async function injectPrompt(
   });
 }
 
-export default async function GateFixLoop(ctx: PluginCtx) {
+async function GateFixLoop(ctx: PluginCtx) {
   const { client } = ctx;
 
   return {
@@ -463,3 +465,9 @@ export default async function GateFixLoop(ctx: PluginCtx) {
     },
   };
 }
+
+// opencode v2 插件契约：default 导出须为 { id, setup } 对象
+export default {
+  id: "gate-fix-loop",
+  setup: GateFixLoop,
+};
