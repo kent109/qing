@@ -48,6 +48,7 @@ def update_current_state(state: dict) -> None:
         f"- reviewGate：`{state.get('reviewGate', 'pending')}`",
         f"- testGate：`{state.get('testGate', 'pending')}`",
         f"- buildGate：`{state.get('buildGate', 'pending')}`",
+        f"- manualGate：`{state.get('manualGate', 'pending')}`",
     ]
     if not approved:
         lines.append("- 阻塞：见 `.harness/sessions/pending_plan_failure.md`")

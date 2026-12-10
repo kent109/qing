@@ -27,6 +27,8 @@ const SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
 // finalize 注入去重窗口：5 分钟内不重复注入（与 sentinel_set.py --cas 的秒数保持一致）
 const FINALIZE_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 const FINALIZE_DEDUP_WINDOW_SEC = 300;
+// preview 提示去重窗口：人工测试期间不应反复注入，30 分钟内只提示一次
+const PREVIEW_HINT_WINDOW_SEC = 1800;
 
 const GATE_CONFIG: Record<
   string,
@@ -86,6 +88,18 @@ const GATE_CONFIG: Record<
         detail.slice(0, 4000),
       ].join("\n"),
   },
+  manualGate: {
+    failureFile: "pending_manual_failure.md",
+    policy: "hybrid",
+    maxRounds: 3,
+    buildFixPrompt: (detail) =>
+      [
+        "人工本地测试未通过。请通过 task 调用 coder，修复以下人工反馈的问题：",
+        detail.slice(0, 6000),
+        "修复后重走 review/test/build 门禁，再运行 `python .harness/scripts/deliver.py --task-id <ID> --preview`",
+        "重新部署供人工测试。",
+      ].join("\n"),
+  },
 };
 
 // key = 目标会话 ID，value = { gateName: 已执行轮数 }
@@ -119,10 +133,11 @@ function shouldTriggerFinalize(sentinel: Record<string, unknown>): boolean {
   // 已完成 → 不再触发
   if (sentinel.status === "completed") return false;
 
-  // 三态必须全绿
+  // 四态必须就绪（manualGate 为人工批准，值是 approved）
   if (sentinel.reviewGate !== "passed") return false;
   if (sentinel.testGate !== "passed") return false;
   if (sentinel.buildGate !== "passed") return false;
+  if (sentinel.manualGate !== "approved") return false;
 
   // 去重窗口
   const requestedAt = sentinel.finalizeRequestedAt as string | undefined;
@@ -240,7 +255,53 @@ export default async function GateFixLoop(ctx: PluginCtx) {
         return; // 有 failed 时不进入 finalize
       }
 
-      // ---- 分支 2：三态全绿且未完成 → 触发 finalize ----
+      // ---- 分支 2.5：机器门禁全绿但人工测试未登记 → 提示 preview 部署 ----
+      if (
+        sentinel.reviewGate === "passed" &&
+        sentinel.testGate === "passed" &&
+        sentinel.buildGate === "passed" &&
+        sentinel.manualGate === "pending" &&
+        sentinel.status !== "completed"
+      ) {
+        // CAS 写去重时间戳：窗口内已提示过（exit 3）则跳过，避免人工测试期间每次 idle 都重复注入
+        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        const cas = spawnSync(
+            "python",
+            [
+                script,
+                "--cas",
+                "previewHintAt",
+                String(PREVIEW_HINT_WINDOW_SEC),
+                `"${new Date().toISOString()}"`,
+            ],
+            { cwd: process.cwd(), encoding: "utf-8" }
+        );
+        if (cas.status === 3) return; // 30 分钟窗口内刚提示过
+
+        const taskId = (sentinel.taskId as string) ?? "<unknown>";
+        const promptLines = [
+          "机器门禁已全绿（reviewGate / testGate / buildGate = passed），",
+          "但 manualGate 仍为 pending——业务正确性需要人工本地测试确认。",
+          "",
+          "请执行 preview 部署（本机 debug，不归档不提交）：",
+          "",
+          "```",
+          `python .harness/scripts/deliver.py --task-id ${taskId} --preview`,
+          "```",
+          "",
+          "部署后请用户人工测试，并运行 manual_gate.py --approve / --reject 登记结论。",
+        ];
+        if (cas.status !== 0) {
+          promptLines.push(
+            "",
+            "注意：previewHintAt 写入失败（插件侧），去重窗口失效，可能重复触发 preview 提示，请检查 python 环境。"
+          );
+        }
+        await injectPrompt(client, targetSessionID, promptLines.join("\n"));
+        return;
+      }
+
+      // ---- 分支 2：四态就绪且未完成 → 触发 finalize ----
       if (shouldTriggerFinalize(sentinel)) {
         // CAS 写去重时间戳：窗口内已被其他会话写入（exit 3）则跳过本次注入，防双注入
         const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
@@ -260,7 +321,7 @@ export default async function GateFixLoop(ctx: PluginCtx) {
 
         const taskId = (sentinel.taskId as string) ?? "<unknown>";
         const promptLines = [
-          "全部门禁已通过（reviewGate / testGate / buildGate 均为 passed）。",
+          "全部门禁已通过（reviewGate / testGate / buildGate = passed，manualGate = approved）。",
           "",
           "请执行交付编排（归档 → commit/push → debug 部署）：",
           "",

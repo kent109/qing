@@ -51,10 +51,12 @@ gradle :app:assembleRelease
 │   ├── review_gate.py        审查门禁（mechanical + finalize）
 │   ├── test_gate.py          变更范围感知的测试门禁
 │   ├── build_debug.py        串行打包执行器
-│   ├── finalize_task.py      归档入口（三态 + 证据校验）
+│   ├── finalize_task.py      归档入口（四态 + 证据校验）
+│   ├── manual_gate.py        人工本地测试门禁登记（approve/reject）
+│   ├── approve_cmd.py        pre_tool ask 级命令白名单批准登记
 │   ├── git_commit_push.py    安全 commit + push
 │   ├── deploy_gate.py        按技术栈拆分部署
-│   ├── deliver.py            交付编排（finalize → commit/push → deploy）
+│   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── archive.py            交付物归档与保留策略清理
 │   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）
 ├── hooks/             生命周期拦截逻辑的 Python 实现
@@ -92,9 +94,11 @@ gradle :app:assembleRelease
 
 **测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
 
-**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。编译错误由 `coder` 修复，环境类错误直接转人工。
+**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。编译错误由 `coder` 修复，环境类错误直接转人工。
 
-**归档与交付**：三态全绿后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
+**人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。
+
+**归档与交付**：四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
 
 **git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。
 

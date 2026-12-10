@@ -9,6 +9,7 @@
             "preview/*"
         ],
         "archive": [
+            "release",
             "release/*",
             "archive/*"
         ],
@@ -37,6 +38,12 @@
             "production",
             "archive"
         ]
+    },
+    "askApproval": {
+        "enabled": true,
+        "maxAgeMinutes": 480,
+        "maxPending": 20,
+        "maxApproved": 100
     },
     "audit": {
         "enabled": true,

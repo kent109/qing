@@ -3,7 +3,8 @@
 """
 finalize_task.py — 任务最终化
 
-前置检查: reviewGate / testGate / buildGate 全部 == passed。
+前置检查: reviewGate / testGate / buildGate 全部 == passed，
+manualGate == approved（人工本地测试通过）。
 通过则调用 archive.py 归档，并将 sentinel 标记为 completed。
 """
 
@@ -23,7 +24,12 @@ SESSIONS = ROOT / ".harness/sessions"
 ARCHIVE = ROOT / ".harness/scripts/archive.py"
 CURRENT_STATE = SESSIONS / "current_state.md"
 
-REQUIRED_GATES = ("reviewGate", "testGate", "buildGate")
+REQUIRED_GATES = {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed",
+    "manualGate": "approved",
+}
 
 
 def now_iso() -> str:
@@ -44,7 +50,10 @@ def main() -> int:
         print(f"[SKIP] 任务 {args.task_id} 已完成归档，跳过。")
         return 0
 
-    pending = [g for g in REQUIRED_GATES if sentinel.get(g) != "passed"]
+    pending = [
+        g for g, expected in REQUIRED_GATES.items()
+        if sentinel.get(g) != expected
+    ]
     if pending:
         print(f"[DENY] 以下门禁未通过，不允许归档: {pending}", file=sys.stderr)
         return 1

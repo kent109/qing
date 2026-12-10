@@ -5,7 +5,8 @@ post_task.py — 任务收尾编排器
 
 流程:
   0. 文档门禁: validate_doc.py --strict
-  1. 读 sentinel-state.json，确认 planGate == approved
+  1. 读 sentinel-state.json，确认 planGate == approved 且 testGate == passed
+     （测试先于打包：pending=未运行、failed=未通过，均不允许打包）
   2. 调用 build_debug.py 执行打包
   3. 成功 → buildGate=passed，记录产物，更新 current_state.md，清除失败反馈
   4. 失败 → buildGate=failed，写 pending_build_failure.md，不标记任务完成
@@ -134,6 +135,7 @@ def update_current_state(task_id: str, state: dict) -> None:
         f"- planGate：`{state.get('planGate')}`",
         f"- buildGate：`{state.get('buildGate')}`",
         f"- testGate：`{state.get('testGate')}`",
+        f"- manualGate：`{state.get('manualGate', 'pending')}`",
         f"- 上次打包：{last.get('finishedAt', 'n/a')}（{last.get('overall', 'n/a')}）",
     ]
     if state.get("buildGate") == "failed":
@@ -156,17 +158,31 @@ def main() -> int:
     # 0. 文档门禁
     run_doc_gate(args.doc_path)
 
-    # 1. 锁内认领任务：仅 planGate == approved 时写入 taskId 并置 buildGate=running
-    claim = {"approved": False}
+    # 1. 锁内认领任务：planGate == approved 且 testGate == passed 时
+    #    写入 taskId 并置 buildGate=running。
+    #    testGate 前置校验保证"测试先于打包"的流程顺序——testGate=pending
+    #    说明 verifier 还没跑 test_gate，failed 说明测试未通过，都不允许打包。
+    claim = {"approved": False, "testGate": "pending"}
 
     def _claim(state: dict) -> None:
-        claim["approved"] = state.get("planGate") == "approved"
+        claim["testGate"] = state.get("testGate", "pending")
+        claim["approved"] = (
+            state.get("planGate") == "approved"
+            and state.get("testGate") == "passed"
+        )
         if claim["approved"]:
             state["taskId"] = args.task_id
             state["buildGate"] = "running"
 
     state = update_sentinel(_claim)
     if not claim["approved"]:
+        if claim["testGate"] != "passed":
+            print(
+                f"[DENY] testGate={claim['testGate']}，测试未通过（或未运行）"
+                f"不允许打包。请先运行 test_gate.py；failed 时见 "
+                f"`.harness/sessions/pending_test_failure.md`。"
+            )
+            return 1
         print(f"[DENY] planGate={state.get('planGate')}，未批准的计划不允许进入打包。")
         return 1
 

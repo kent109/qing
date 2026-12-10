@@ -12,6 +12,7 @@ pre_tool.py — shell 命令准入规则引擎
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shlex
@@ -448,6 +449,120 @@ def decide(
 
 
 # ---------------------------------------------------------------------------
+# ask 级人工批准白名单
+# ---------------------------------------------------------------------------
+APPROVAL_DEFAULTS = {
+    "enabled": True,
+    "maxAgeMinutes": 480,   # 批准有效期
+    "maxPending": 20,       # 待批准记录上限（防灌爆 sentinel）
+    "maxApproved": 100,     # 批准记录上限
+}
+
+
+def _approval_cfg(guard: dict) -> dict:
+    cfg = dict(APPROVAL_DEFAULTS)
+    cfg.update(guard.get("askApproval") or {})
+    return cfg
+
+
+def command_hash(command: str) -> str:
+    return hashlib.sha256(command.encode("utf-8")).hexdigest()
+
+
+def _sentinel_mod():
+    """延迟加载 sentinel 模块；加载失败返回 None（调用方回退为原始决策）。"""
+    try:
+        scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+        import sentinel
+
+        return sentinel
+    except Exception:
+        return None
+
+
+def _parse_ts(value) -> "datetime | None":
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _approval_fresh(entry: dict, max_age_minutes: int) -> bool:
+    ts = _parse_ts(entry.get("approvedAt"))
+    if ts is None:
+        return False
+    age = datetime.now(timezone.utc) - ts
+    return age.total_seconds() <= max_age_minutes * 60
+
+
+def _approvable(decision: str, reasons: list[str]) -> bool:
+    """仅内容确定的 ask 可白名单放行。
+
+    git 操作类 ask（裸 push / refspec 无法解析）与当前分支、upstream 状态相关，
+    同一命令文本在不同 checkout 下语义不同（如 bare push 可能把 master 推上远端），
+    绝不允许批准放行。check_git_operation 的 ask 原因均以 "git push " 开头。
+    """
+    if decision != "ask":
+        return False
+    return not any(r.startswith("git push ") for r in reasons)
+
+
+def apply_ask_approval(
+    command: str, decision: str, reasons: list[str], guard: dict
+) -> tuple[str, list[str]]:
+    """ask 命中人工批准白名单 → 降级为 allow；否则登记待批准并附指引。
+
+    任何 sentinel 故障都回退为原始 ask（fail-safe：不扩大放行、不破坏准入）。
+    deny 永不因白名单升级——白名单只在 _approvable（即 ask 级）时被调用。
+    """
+    if not _approvable(decision, reasons):
+        return decision, reasons
+    cfg = _approval_cfg(guard)
+    if not cfg.get("enabled"):
+        return decision, reasons
+    mod = _sentinel_mod()
+    if mod is None:
+        return decision, reasons
+
+    h = command_hash(command)
+    try:
+        state = mod.load()
+        entry = (state.get("preToolApprovals") or {}).get(h)
+        if entry and _approval_fresh(entry, cfg["maxAgeMinutes"]):
+            return "allow", [
+                f"命令已获人工批准（hash={h[:8]}，approvedAt={entry.get('approvedAt')}）"
+            ]
+
+        now = datetime.now(timezone.utc).isoformat()
+        max_age_s = cfg["maxAgeMinutes"] * 60
+
+        def mut(s: dict) -> dict:
+            pend = s.setdefault("preToolPending", {})
+            pend[h] = {"at": now}
+            # 清理过期与超量
+            for k in list(pend):
+                ts = _parse_ts(pend[k].get("at"))
+                if ts is None or (datetime.now(timezone.utc) - ts).total_seconds() > max_age_s:
+                    del pend[k]
+            while len(pend) > cfg["maxPending"]:
+                oldest = min(pend, key=lambda k: pend[k].get("at", ""))
+                del pend[oldest]
+            return s
+
+        mod.update(mut)
+    except Exception:
+        return decision, reasons
+
+    reasons = list(reasons) + [
+        f"如需放行，请用户回复：批准 {h[:8]}（命令哈希，与本次命令文本精确匹配，"
+        f"有效期 {cfg['maxAgeMinutes']} 分钟；经 .harness/scripts/approve_cmd.py 登记）"
+    ]
+    return decision, reasons
+
+
+# ---------------------------------------------------------------------------
 # 审计与输出
 # ---------------------------------------------------------------------------
 def audit(command: str, decision: str, reasons: list[str], guard: dict) -> None:
@@ -479,6 +594,7 @@ def main() -> int:
 
     policy, guard = load_policy(), load_branch_guard()
     decision, reasons = decide(command, policy, guard)
+    decision, reasons = apply_ask_approval(command, decision, reasons, guard)
     audit(command, decision, reasons, guard)
     print(json.dumps({"decision": decision, "reasons": reasons}, ensure_ascii=False))
     return {"allow": 0, "deny": 1, "ask": 2}[decision]

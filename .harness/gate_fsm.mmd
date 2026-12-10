@@ -11,8 +11,10 @@ stateDiagram-v2
     state "testGate 判定（四态）" as testing
     state "testGate = passed" as test_ok
     state "buildGate 打包" as building
-    state "all_green（三态全绿）" as all_green
-    state "delivering（CAS 去重后注入）" as delivering
+    state "preview 部署【本地测试环境】" as preview
+    state "manualGate 人工本地测试" as manual
+    state "all_green（四态就绪）" as all_green
+    state "delivering【交付部署】（CAS 去重后注入）" as delivering
     state "completed" as completed
 
     [*] --> created
@@ -28,11 +30,21 @@ stateDiagram-v2
     review_ok --> testing: verifier 执行 test_gate.py
     testing --> testing: failed / not_run → 修复
     testing --> test_ok: passed<br>（无测试资产 → not_applicable）
-    test_ok --> building: post_task.py（planGate 须 approved）
+    test_ok --> building: post_task.py（planGate 须 approved<br>testGate 须 passed）
     building --> building: 打包失败 → 修复
-    building --> all_green: buildGate = passed
+    building --> preview: buildGate = passed<br>deliver.py --preview<br>（不归档不提交）
+    preview --> manual
+
+    note right of preview
+        【本地测试环境】与交付部署同一 deploy_gate
+        但目的不同：测试 vs 交付
+        idle 提示 30 分钟去重（previewHintAt）
+        流程暂停等待人工结论，无 TTL（有意设计）
+    end note
+    manual --> manual: --reject → manualGate=failed<br>pending_manual_failure.md → 修复重走
+    manual --> all_green: --approve<br>manualGate = approved
     all_green --> delivering: gate-fix-loop CAS 去重<br>注入 deliver 编排
-    delivering --> completed: finalize → commit/push → debug 部署成功
+    delivering --> completed: finalize → commit/push<br>→ 交付部署成功（debug 本机冒烟<br>/ production 线上需审批）
     delivering --> delivering: 任一步失败即短路 → 修复重跑
     completed --> [*]
 

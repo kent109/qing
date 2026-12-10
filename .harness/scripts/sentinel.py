@@ -30,25 +30,40 @@ DEFAULT_STATE: dict = {
     "reviewGate": "pending",
     "testGate": "pending",
     "buildGate": "pending",
+    "manualGate": "pending",
     "history": [],
+    # pre_tool ask 级人工批准白名单
+    "preToolPending": {},
+    "preToolApprovals": {},
 }
 
 
+def _paths() -> tuple[Path, Path]:
+    """sentinel 与锁文件路径。测试/隔离场景可用 HARNESS_SENTINEL 覆盖。"""
+    env = os.environ.get("HARNESS_SENTINEL")
+    if env:
+        p = Path(env)
+        return p, p.with_name("sentinel.lock")
+    return SENTINEL_PATH, LOCK_PATH
+
+
 def exists() -> bool:
-    return SENTINEL_PATH.exists()
+    return _paths()[0].exists()
 
 
 def load() -> dict:
     """无锁读。仅用于只读消费方；写回必须走 update()。"""
-    if not SENTINEL_PATH.exists():
+    path, _ = _paths()
+    if not path.exists():
         return copy.deepcopy(DEFAULT_STATE)
-    return json.loads(SENTINEL_PATH.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @contextmanager
 def _file_lock():
-    SESSIONS.mkdir(parents=True, exist_ok=True)
-    f = open(LOCK_PATH, "a+")
+    _, lock_path = _paths()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    f = open(lock_path, "a+")
     try:
         if os.name == "nt":
             import msvcrt
@@ -76,9 +91,10 @@ def _file_lock():
 
 
 def _atomic_write(state: dict) -> None:
-    tmp = SENTINEL_PATH.with_name(SENTINEL_PATH.name + ".tmp")
+    path, _ = _paths()
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, SENTINEL_PATH)
+    os.replace(tmp, path)
 
 
 def update(mutator) -> dict:

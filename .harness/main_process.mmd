@@ -4,7 +4,18 @@ flowchart TD
     PG{plan_gate.py --doc-path<br>内部执行 validate_doc.py --strict}
     PG -->|exit 0| PA[planGate = approved<br>taskId / docPath / scopeRoots<br>写入 sentinel]
     PG -->|exit 非零| PF[planGate = failed<br>pending_plan_failure.md<br>current_state.md 更新]
-    PF -.gate-fix-loop 修复循环<br>≤3 轮.-> P
+    PF -.-> GFL
+    RF1 -.-> GFL
+    TF -.-> GFL
+    BF -.-> GFL
+    REJ -.-> GFL
+
+    subgraph FIXLOOP[gate-fix-loop 修复循环机制]
+        GFL[会话 idle 时检测<br>failed 门禁 + pending_*.md] --> INJ[注入修复提示<br>每门禁 ≤3 轮上限<br>buildGate 环境类失败转人工]
+        INJ -.提示驱动主 Agent.-> TA[主 Agent 经 task 派生<br>coder / planner 子 Agent]
+    end
+    TA --> C
+    TA -.planGate 修复.-> P
     PA --> C[coder 子 Agent<br>仅改 app/ 范围内文件]
     C --> PE{post_edit.py<br>code_spec 度量门禁}
     PE -->|违规| C
@@ -13,15 +24,19 @@ flowchart TD
     R1 -->|通过| R2[reviewer 子 Agent<br>语义审查]
     R2 -->|P0/P1| RF1
     R2 -->|通过| RF[review_gate.py --phase finalize<br>reviewGate = passed]
-    RF --> T{test_gate.py --task-id<br>按 changeRoots 选栈}
-    T -->|命中但无测试资产| NA[not_applicable<br>说明依据]
+    RF --> T{test_gate.py --task-id<br>按 changeRoots 选栈<br>编译+单测源码，不打包不起服务}
+    T -->|命中但无测试资产| NA[not_applicable<br>说明依据<br>stage级，不进sentinel]
     T -->|failed / not_run| TF[pending_test_failure.md]
-    T -->|passed| B{post_task.py<br>打包 buildGate}
+    T -->|passed| B{post_task.py<br>校验 planGate+testGate<br>产出 jar/dist/apk 至 build-artifacts<br>不启动服务}
     B -->|failed| BF[pending_build_failure.md<br>环境类转人工]
-    B -->|passed| AL{三态全绿?}
-    RF1 & TF & BF -.gate-fix-loop 修复循环.-> C
+    B -->|passed| PV["deliver.py --preview<br>【本地测试部署】本机 debug 起服务<br>仅供人工测试，不归档不提交<br>idle 提示 30 分钟去重（previewHintAt）"]
+    PV --> MG{"流程暂停，等待人工输入测试结论<br>（自然语言 → 主 Agent 执行 manual_gate.py 登记）"}
+    MG -->|不通过| REJ[manual_gate.py --reject<br>manualGate=failed<br>pending_manual_failure.md]
+    MG -->|通过| MGA[manual_gate.py --approve<br>manualGate=approved]
+    MGA --> AL{四态全绿?}
     AL -->|是| CAS[gate-fix-loop CAS 去重<br>sentinel_set.py --cas<br>窗口内只注入一次]
-    CAS --> DL[deliver.py --env debug<br>finalize → commit/push → 部署]
+    CAS --> DL["deliver.py 全量<br>finalize → commit/push → 【交付部署】<br>启动服务+健康检查冒烟<br>debug=本机交付验证 / production=线上（需审批）"]
+    DL -.与 preview 同一 deploy_gate<br>但目的不同：测试 vs 交付.-> PV
     DL -->|任一步失败即短路| DF[pending_deploy_failure.md]
     DL -->|成功| DONE[completed]
     DF -.修复后重跑.-> DL
@@ -29,7 +44,7 @@ flowchart TD
     subgraph SHELLENV[shell 命令准入层]
         SH[Agent bash 调用] --> PRE{pre_tool.py 准入<br>分支保护 / 注入检测 / denyWrite}
         PRE -->|allow| RUN[沙箱执行 sandbox_run.py]
-        PRE -->|ask| HUMAN[人工确认]
+        PRE -->|ask| HUMAN["人工确认 → approve_cmd.py 登记哈希<br>同一命令文本有效期内放行"]
         PRE -->|deny| BLOCK[阻断上报，不绕过]
     end
     C -.每条 shell 命令.-> SH

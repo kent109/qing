@@ -31,7 +31,9 @@ export default async function PreToolGate() {
                 throw new Error(`pre_tool 拒绝执行:\n${out.reasons.join("\n")}`);
             }
             if (out.decision === "ask") {
-                // 借助 OpenCode 的 permission.ask 或直接抛错要求人工确认
+                // ask = 需人工确认。错误信息带回命令哈希与"批准 <hash前8位>"指引；
+                // 人工批准经 .harness/scripts/approve_cmd.py 写入 sentinel 白名单后，
+                // 同一命令文本在有效期内会被 pre_tool 直接放行（deny 不受影响）
                 throw new Error(`pre_tool 要求人工确认:\n${out.reasons.join("\n")}`);
             }
             // allow：放行；若已配置沙箱桥接，命令随后进入 sandbox_run.py
