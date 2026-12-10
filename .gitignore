@@ -61,6 +61,10 @@ Desktop.ini
 # Harness 运行时日志
 .harness/logs/
 
+# 运行时句柄文件（每次任务都会变化，不入库）
+*.pid
+*.lock
+
 # 构建产物（如需归档 APK/JAR 再单独放行）
 .harness/build-artifacts/
 app/backend/build/
