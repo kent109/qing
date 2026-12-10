@@ -1,0 +1,29 @@
+{
+  "overall": "passed",
+  "changedFiles": [
+    ".harness/scripts/test_gate.py",
+    ".harness/sessions/current_state.md",
+    "app/backend/src/main/java/com/gemform/qing/web/HelloController.java"
+  ],
+  "stages": [
+    {
+      "name": "backend",
+      "status": "not_applicable",
+      "reason": "变更命中该栈，但栈内尚无测试资产（testSources 为空）",
+      "exitCode": null
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "android",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    }
+  ],
+  "finishedAt": "2026-12-09T20:15:50+08:00"
+}

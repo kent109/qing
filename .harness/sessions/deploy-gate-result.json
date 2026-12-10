@@ -1,0 +1,23 @@
+{
+  "overall": "failed",
+  "env": "debug",
+  "changedFiles": [
+    "app/backend/src/main/java/com/gemform/qing/web/HelloController.java"
+  ],
+  "targets": [
+    {
+      "name": "backend",
+      "status": "failed",
+      "error": "健康检查超时 60s，日志见 .harness\\logs\\backend-deploy.log"
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable"
+    },
+    {
+      "name": "android",
+      "status": "not_applicable"
+    }
+  ],
+  "finishedAt": "2026-12-09T20:25:22+08:00"
+}
