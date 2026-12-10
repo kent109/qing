@@ -37,6 +37,11 @@ DEFAULT_STATE: dict = {
     "preToolApprovals": {},
     # pre_tool deny 熔断计数（同一命令窗口内连续被拒）
     "preToolDenies": {},
+    # 任务预算（时长/高风险），gate-fix-loop 入口统一检查，超限停止自动流程
+    "budget": {
+        "startedAt": None,
+        "riskEvents": 0,
+    },
 }
 
 

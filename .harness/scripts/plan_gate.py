@@ -90,9 +90,14 @@ def main() -> int:
         print("[FAIL] 计划门禁未通过，详情见 .harness/sessions/pending_plan_failure.md")
         return 1
 
-    state = update_sentinel(
-        lambda s: s.update(planGate="approved", approvedAt=now_iso()) or s
-    )
+    def _approve(s: dict) -> dict:
+        # 任务预算起点：计划批准即任务开工（gate-fix-loop 据此检查时长预算）
+        b = s.get("budget") or {"riskEvents": 0}
+        b.setdefault("startedAt", now_iso())
+        s.update(planGate="approved", approvedAt=now_iso(), budget=b)
+        return s
+
+    state = update_sentinel(_approve)
     if FEEDBACK.exists():
         FEEDBACK.unlink()
     update_current_state(state)

@@ -617,6 +617,10 @@ def apply_deny_breaker(
         def mut(s: dict) -> dict:
             denies = s.setdefault("preToolDenies", {})
             denies[h] = {"count": count, "lastAt": now.isoformat()}
+            # 高风险动作计数：被拒尝试计入任务预算（gate-fix-loop 检查上限）
+            b = s.get("budget") or {}
+            b["riskEvents"] = int(b.get("riskEvents") or 0) + 1
+            s["budget"] = b
             for k in list(denies):
                 e = denies[k]
                 ts = _parse_ts(e.get("lastAt"))

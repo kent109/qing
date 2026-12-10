@@ -52,4 +52,6 @@ stateDiagram-v2
         sentinel-state.json 是唯一事实来源
         所有写入经 sentinel.py 锁内原子写
         失败反馈统一 pending_*.md，修复后自动清除
+        任务预算（时长/高风险/Token/成本）idle 入口先行检查
+        超限停止自动流程转人工，budget 持久化跨重启生效
     end note

@@ -30,6 +30,19 @@ const FINALIZE_DEDUP_WINDOW_SEC = 300;
 // preview 提示去重窗口：人工测试期间不应反复注入，30 分钟内只提示一次
 const PREVIEW_HINT_WINDOW_SEC = 1800;
 
+// 任务预算配置（时长/高风险上限）：sentinel.budget 持久化，跨重启累计
+const BUDGET_CONFIG_PATH = join(process.cwd(), ".harness/configs/budgets.json");
+const BUDGET_DEFAULTS = { maxDurationMinutes: 120, maxRiskEvents: 20 };
+
+function loadBudgetConfig(): typeof BUDGET_DEFAULTS {
+  try {
+    const raw = JSON.parse(readFileSync(BUDGET_CONFIG_PATH, "utf-8"));
+    return { ...BUDGET_DEFAULTS, ...raw };
+  } catch {
+    return BUDGET_DEFAULTS;
+  }
+}
+
 const GATE_CONFIG: Record<
   string,
   {
@@ -129,6 +142,77 @@ function readSentinel(): Record<string, unknown> | null {
 // sentinel 写操作统一委托给 .harness/scripts/sentinel_set.py：
 // 插件进程无法与 Python 脚本共享文件锁，直写文件存在并发丢更新窗口。
 
+// 任务预算超限判定（纯函数，导出便于测试）。返回 null=未超限，否则返回原因。
+// 时长预算在人工测试阶段（manualGate=pending）冻结——等待人工是有意的暂停，不计时。
+// usage 为会话级 token/cost 现算结果（GET /api/session 聚合字段求和，无则跳过对应检查）。
+// 预算持久化在 sentinel，跨重启累计：rounds 内存计数重启清零后，这里是第二道硬上限。
+export function checkBudgetTripped(
+  sentinel: Record<string, unknown>,
+  cfg = loadBudgetConfig(),
+  usage?: { tokens: number; cost: number }
+): string | null {
+  const budget = (sentinel.budget as Record<string, unknown> | undefined) ?? {};
+  const risk = Number(budget.riskEvents ?? 0);
+  if (risk > cfg.maxRiskEvents) {
+    return `高风险动作次数超限（${risk} 次 > 上限 ${cfg.maxRiskEvents} 次）`;
+  }
+  const startedAt = budget.startedAt as string | undefined;
+  if (startedAt && sentinel.manualGate !== "pending") {
+    const ms = Date.now() - new Date(startedAt).getTime();
+    const elapsedMin = ms / 60000;
+    if (!Number.isNaN(elapsedMin) && elapsedMin > cfg.maxDurationMinutes) {
+      return `任务总时长超限（${Math.floor(elapsedMin)} 分钟 > 上限 ${cfg.maxDurationMinutes} 分钟）`;
+    }
+    // token 口径 = input + output + cache.read + cache.write（计费累加；
+    // reasoning 是 output 子集不重复计）。免费模型 cost 恒为 0，
+    // maxCostUsd<=0 表示不检查成本（付费模型可设正值启用）。
+    if (usage && (cfg.maxTokens ?? 0) > 0 && usage.tokens > (cfg.maxTokens ?? 0)) {
+      return `Token 预算超限（${usage.tokens} tokens > 上限 ${cfg.maxTokens}）`;
+    }
+    if (usage && (cfg.maxCostUsd ?? 0) > 0 && usage.cost > (cfg.maxCostUsd ?? 0)) {
+      return `成本预算超限（$${usage.cost.toFixed(2)} > 上限 $${cfg.maxCostUsd}）`;
+    }
+  }
+  return null;
+}
+
+// 会话级 usage 现算：opencode v2 的 /api/session 返回每会话聚合好的
+// tokens {input, output, reasoning, cache} 与 cost（与 message 级累加逐字段一致，
+// 无需遍历消息）。幂等重算，无状态；失败时调用方回退为仅检查时长/风险。
+async function computeUsage(
+  client: PluginCtx["client"],
+  startedAtMs: number
+): Promise<{ tokens: number; cost: number }> {
+  // 注入的 client 按 SDK 版本可能有数组或 {data} 信封两种形状，运行时兼容
+  const res = await (client.session as unknown as Record<string, unknown>).list({
+    query: { directory: process.cwd() },
+  });
+  const raw =
+    (res as { data?: unknown })?.data ??
+    (Array.isArray(res) ? res : (res as { data?: unknown[] })?.data ?? []);
+  const sessions = (Array.isArray(raw) ? raw : []) as Array<{
+    time?: { created?: number };
+    tokens?: {
+      input?: number;
+      output?: number;
+      reasoning?: number;
+      cache?: { read?: number; write?: number };
+    };
+    cost?: number;
+  }>;
+  let tokens = 0;
+  let cost = 0;
+  for (const s of sessions) {
+    const created = s.time?.created;
+    if (!created || created < startedAtMs) continue;
+    const t = s.tokens ?? {};
+    tokens +=
+      (t.input ?? 0) + (t.output ?? 0) + (t.cache?.read ?? 0) + (t.cache?.write ?? 0);
+    cost += s.cost ?? 0;
+  }
+  return { tokens, cost };
+}
+
 function shouldTriggerFinalize(sentinel: Record<string, unknown>): boolean {
   // 已完成 → 不再触发
   if (sentinel.status === "completed") return false;
@@ -194,6 +278,42 @@ export default async function GateFixLoop(ctx: PluginCtx) {
 
       // 已完成 → 什么都不做
       if (sentinel.status === "completed") return;
+
+      // ---- 分支 0：任务预算（时长/高风险/Token/成本）超限 → 单次通知转人工，停止自动流程 ----
+      // 注：并发会话可能双通知（set 非原子，未用 CAS），方向是 fail-safe 的多余提示，无害
+      const startedAt = ((sentinel.budget as Record<string, unknown>)?.startedAt ??
+        null) as string | null;
+      let usage: { tokens: number; cost: number } | undefined;
+      if (startedAt) {
+        try {
+          usage = await computeUsage(client, new Date(startedAt).getTime());
+        } catch {
+          // usage API 失败 → 跳过 Token/成本检查（fail-open），时长/风险检查仍生效
+        }
+      }
+      const budgetReason = checkBudgetTripped(sentinel, undefined, usage);
+      if (budgetReason) {
+        if (sentinel.budgetNotifiedAt) return; // 已通知过，静默
+        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        spawnSync(
+          "python",
+          [script, `budgetNotifiedAt="${new Date().toISOString()}"`],
+          { cwd: process.cwd(), encoding: "utf-8" }
+        );
+        await injectPrompt(
+          client,
+          targetSessionID,
+          [
+            "任务预算已耗尽，gate-fix-loop 停止自动流程：",
+            budgetReason,
+            "",
+            "后续请人工评估任务状态：",
+            "1. 继续任务：调整 .harness/configs/budgets.json 上限（时长/高风险/Token/成本）后手动重跑对应门禁；",
+            "2. 终止任务：人工清理 sentinel 与 deliverables（不走自动 finalize）。",
+          ].join("\n")
+        );
+        return;
+      }
 
       const counter = rounds.get(targetSessionID) ?? {};
 

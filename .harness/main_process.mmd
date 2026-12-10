@@ -11,7 +11,7 @@ flowchart TD
     REJ -.-> GFL
 
     subgraph FIXLOOP[gate-fix-loop 修复循环机制]
-        GFL[会话 idle 时检测<br>failed 门禁 + pending_*.md] --> INJ[注入修复提示<br>每门禁 ≤3 轮上限<br>buildGate 环境类失败转人工]
+        GFL[会话 idle 时检测<br>预算检查先行：时长/高风险/Token/成本<br>超限单次通知转人工] --> INJ[注入修复提示<br>failed 门禁 + pending_*.md<br>每门禁 ≤3 轮上限<br>buildGate 环境类失败转人工]
         INJ -.提示驱动主 Agent.-> TA[主 Agent 经 task 派生<br>coder / planner 子 Agent]
     end
     TA --> C

@@ -1,0 +1,6 @@
+{
+    "maxDurationMinutes": 120,
+    "maxRiskEvents": 20,
+    "maxTokens": 2000000,
+    "maxCostUsd": 0
+}

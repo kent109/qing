@@ -81,6 +81,7 @@ gradle :app:assembleRelease
 - `sessions/sentinel-state.json` 是门禁状态的唯一事实来源。任何决策前先读它，不要只依赖对话历史。
 - 门禁脚本的**退出码**是唯一成功判据：0 = 通过，非零 = 不通过。不要用“日志看起来正常”替代退出码。
 - 门禁失败时读 `sessions/pending_*.md` 获取反馈；修复后重跑对应门禁，成功时文件自动清除。
+- 任务预算：`configs/budgets.json` 定义时长/高风险/Token/成本上限（sentinel.budget 持久化累计；Token/成本从 OpenCode 会话 API 现算），gate-fix-loop 在 idle 入口统一检查，超限停止自动流程转人工；时长预算在人工测试阶段（manualGate=pending）冻结；免费模型 cost 恒为 0，成本预算需付费模型才生效（maxCostUsd>0 启用）。
 - 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来“通过”门禁。
 - 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
 
