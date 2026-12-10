@@ -35,6 +35,8 @@ DEFAULT_STATE: dict = {
     # pre_tool ask 级人工批准白名单
     "preToolPending": {},
     "preToolApprovals": {},
+    # pre_tool deny 熔断计数（同一命令窗口内连续被拒）
+    "preToolDenies": {},
 }
 
 

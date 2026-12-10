@@ -563,6 +563,83 @@ def apply_ask_approval(
 
 
 # ---------------------------------------------------------------------------
+# deny 熔断计数：同一命令窗口内连续被拒达到阈值时附加强制停止指引
+# ---------------------------------------------------------------------------
+LOOP_GUARD_DEFAULTS = {
+    "enabled": True,
+    "maxDenies": 3,       # 熔断阈值（窗口内同 hash 连续 deny 次数）
+    "windowMinutes": 10,  # 计数窗口，超窗重置（容忍合法的长间隔重复）
+    "maxRecords": 20,     # 记录上限（防灌爆 sentinel）
+}
+
+
+def _loop_guard_cfg(guard: dict) -> dict:
+    cfg = dict(LOOP_GUARD_DEFAULTS)
+    cfg.update(guard.get("loopGuard") or {})
+    return cfg
+
+
+def apply_deny_breaker(
+    command: str, decision: str, reasons: list[str], guard: dict
+) -> tuple[str, list[str]]:
+    """deny 命令重复尝试的熔断。
+
+    同一命令文本（hash）在窗口内连续被拒达到 maxDenies 时，在 reasons 附加
+    "停止重试转人工"指引。判定结果永远是 deny——熔断只止损不改判；sentinel
+    故障时静默回退，不影响准入退出码契约。
+
+    合法轮询不受影响：健康检查类命令本身是 allow 的，其失败属于运行时失败，
+    不进 deny 计数；能连续命中 deny 的只有策略禁止的操作（黑名单、保护分支、
+    敏感路径），重试不会改变结果。
+    """
+    if decision != "deny":
+        return decision, reasons
+    cfg = _loop_guard_cfg(guard)
+    if not cfg.get("enabled"):
+        return decision, reasons
+    mod = _sentinel_mod()
+    if mod is None:
+        return decision, reasons
+
+    h = command_hash(command)
+    now = datetime.now(timezone.utc)
+    window_s = cfg["windowMinutes"] * 60
+    try:
+        state = mod.load()
+        entry = (state.get("preToolDenies") or {}).get(h)
+        count = 0
+        if entry:
+            last = _parse_ts(entry.get("lastAt"))
+            if last and (now - last).total_seconds() <= window_s:
+                count = int(entry.get("count") or 0)
+        count += 1
+
+        def mut(s: dict) -> dict:
+            denies = s.setdefault("preToolDenies", {})
+            denies[h] = {"count": count, "lastAt": now.isoformat()}
+            for k in list(denies):
+                e = denies[k]
+                ts = _parse_ts(e.get("lastAt"))
+                if ts is None or (now - ts).total_seconds() > window_s:
+                    del denies[k]
+            while len(denies) > cfg["maxRecords"]:
+                oldest = min(denies, key=lambda k: denies[k].get("lastAt", ""))
+                del denies[oldest]
+            return s
+
+        mod.update(mut)
+    except Exception:
+        return decision, reasons
+
+    if count >= cfg["maxDenies"]:
+        reasons = list(reasons) + [
+            f"熔断：同一命令已在 {cfg['windowMinutes']} 分钟窗口内连续被拒 {count} 次。"
+            "停止重试此命令——deny 不因重试改变，请转人工分析根因或修改准入策略。"
+        ]
+    return decision, reasons
+
+
+# ---------------------------------------------------------------------------
 # 审计与输出
 # ---------------------------------------------------------------------------
 def audit(command: str, decision: str, reasons: list[str], guard: dict) -> None:
@@ -595,6 +672,7 @@ def main() -> int:
     policy, guard = load_policy(), load_branch_guard()
     decision, reasons = decide(command, policy, guard)
     decision, reasons = apply_ask_approval(command, decision, reasons, guard)
+    decision, reasons = apply_deny_breaker(command, decision, reasons, guard)
     audit(command, decision, reasons, guard)
     print(json.dumps({"decision": decision, "reasons": reasons}, ensure_ascii=False))
     return {"allow": 0, "deny": 1, "ask": 2}[decision]

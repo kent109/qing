@@ -45,6 +45,12 @@
         "maxPending": 20,
         "maxApproved": 100
     },
+    "loopGuard": {
+        "enabled": true,
+        "maxDenies": 3,
+        "windowMinutes": 10,
+        "maxRecords": 20
+    },
     "audit": {
         "enabled": true,
         "path": ".harness/logs/pre-tool/events.ndjson"

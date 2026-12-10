@@ -10,6 +10,28 @@ type ToolHookInput = { tool: string; sessionID: string; callID: string };
 type BeforeOutput = { args: Record<string, any> };
 type AfterOutput = { title: string; output: string; metadata: Record<string, any> };
 
+// @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
+import { spawnSync } from "node:child_process";
+
+// 沙箱解释器探测（结果缓存）：sandbox_run.py 依赖 os.getuid（POSIX 专有），
+// 设计执行环境是 WSL2/Ubuntu——那里通常只有 python3 没有 python；
+// 而 Git Bash 环境往往相反。按顺序探测首个能 import docker 的解释器。
+let sandboxPython: string | null = null;
+function resolvePython(): string {
+    if (sandboxPython) return sandboxPython;
+    for (const cand of ["python3", "python"]) {
+        const r = spawnSync(cand, ["-c", "import docker, os; assert hasattr(os, 'getuid')"], {
+            encoding: "utf-8",
+        });
+        if (r.status === 0) {
+            sandboxPython = cand;
+            return cand;
+        }
+    }
+    // 都不可用：回退 python3，让命令报出明确的环境错误而非静默换路径
+    return "python3";
+}
+
 export default async function SandboxBridge() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
@@ -20,7 +42,7 @@ export default async function SandboxBridge() {
 
             // 将命令改写为“通过 sandbox_run.py 执行”
             output.args.command = [
-                "python", ".harness/scripts/sandbox_run.py",
+                resolvePython(), ".harness/scripts/sandbox_run.py",
                 "--", command,
             ].join(" ");
         },

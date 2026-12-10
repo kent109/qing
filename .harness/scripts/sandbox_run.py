@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 import docker
-from docker.errors import ContainerError, ImageNotFound
+from docker.errors import ImageNotFound
 from docker.types import Mount
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -161,17 +161,22 @@ def build_container_kwargs(cfg: dict, argv: list[str]) -> dict:
 def run_container(cfg: dict, argv: list[str], timeout: int) -> dict:
     client = docker.from_env()
     kwargs = build_container_kwargs(cfg, argv)
+    # detach 模式自管生命周期：auto_remove 会在容器退出后立即删除，
+    # 之后 logs() 报 409；SDK 5.x detach=False 时 containers.run 也可能返回 None。
+    # 统一改为：detach 启动 → wait → remove 前读日志 → finally 强制清理。
+    kwargs["detach"] = True
+    kwargs.pop("auto_remove", None)
     container_holder: dict = {"c": None}
 
     def _run():
         c = client.containers.run(**kwargs)
         container_holder["c"] = c
-        return c
+        return c.wait()
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
         future = ex.submit(_run)
         try:
-            container = future.result(timeout=timeout)
+            result = future.result(timeout=timeout)
         except concurrent.futures.TimeoutError:
             c = container_holder.get("c")
             if c is not None:
@@ -189,17 +194,6 @@ def run_container(cfg: dict, argv: list[str], timeout: int) -> dict:
                 "stdout": "",
                 "stderr": f"沙箱执行超时 ({timeout}s)，容器已强制销毁。",
             }
-        except ContainerError as e:
-            return {
-                "status": "failed",
-                "exitCode": e.exit_status,
-                "stdout": (e.container.logs(stdout=True, stderr=False) or b"").decode(
-                    "utf-8", errors="replace"
-                ),
-                "stderr": (e.container.logs(stdout=False, stderr=True) or b"").decode(
-                    "utf-8", errors="replace"
-                ),
-            }
         except ImageNotFound:
             return {
                 "status": "failed",
@@ -215,15 +209,30 @@ def run_container(cfg: dict, argv: list[str], timeout: int) -> dict:
                 "stderr": f"沙箱启动失败: {e}",
             }
 
+    exit_code = (result or {}).get("StatusCode", 1)
+    c = container_holder["c"]
+    try:
+        out = c.logs(stdout=True, stderr=False)
+        err = c.logs(stdout=False, stderr=True)
+        stdout_text = (
+            out.decode("utf-8", errors="replace") if isinstance(out, bytes) else str(out or "")
+        )
+        stderr_text = (
+            err.decode("utf-8", errors="replace") if isinstance(err, bytes) else str(err or "")
+        )
+    except Exception:  # noqa: BLE001
+        stdout_text, stderr_text = "", "沙箱日志读取失败"
+    finally:
+        try:
+            c.remove(force=True)
+        except Exception:
+            pass
+
     return {
-        "status": "passed",
-        "exitCode": 0,
-        "stdout": (
-            container.decode("utf-8", errors="replace")
-            if isinstance(container, bytes)
-            else str(container)
-        ),
-        "stderr": "",
+        "status": "passed" if exit_code == 0 else "failed",
+        "exitCode": exit_code,
+        "stdout": stdout_text,
+        "stderr": stderr_text,
     }
 
 
