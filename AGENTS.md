@@ -58,6 +58,7 @@ gradle :app:assembleRelease
 │   ├── deploy_gate.py        按技术栈拆分部署
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── archive.py            交付物归档与保留策略清理
+│   ├── metrics_report.py     指标汇聚器（只读聚合审计/sentinel/_archive/opencode.db → logs/metrics/）
 │   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）
 ├── hooks/             生命周期拦截逻辑的 Python 实现
 │   ├── pre_tool.py           shell 命令准入规则引擎（分支保护、注入检测、denyWrite）
