@@ -262,6 +262,8 @@ INJECTION_COMMAND_PATTERNS = [
     (r"bash\s+-i\s+>&\s*/dev/tcp/", "bash-reverse-shell"),
     (r"\bchmod\s+\+s\b", "setuid-bit"),
     (r"\b(setcap|capsh)\b", "capability-manipulation"),
+    # 签名口令文件（storePassword/keyPassword），比 .env 更敏感，命中即 deny
+    (r"keystore\.properties(\b|$)", "keystore-properties"),
 ]
 
 SENSITIVE_READ_PATTERNS = [
@@ -275,6 +277,7 @@ SENSITIVE_READ_PATTERNS = [
 # 误报率较高的敏感路径（如调试时 cat .env），降级为 ask 人工确认
 SENSITIVE_ASK_PATTERNS = [
     r"\.env(\b|$)",
+    r"local\.properties(\b|$)",
 ]
 
 

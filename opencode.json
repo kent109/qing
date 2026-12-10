@@ -24,6 +24,16 @@
         },
         {
             "action": "read",
+            "resource": "**/local.properties",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**/keystore.properties",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
             "resource": "**/*.pem",
             "effect": "deny"
         },
@@ -131,6 +141,41 @@
             "action": "subagent",
             "resource": "*",
             "effect": "deny"
+        },
+        {
+            "action": "csdn_*",
+            "resource": "*",
+            "effect": "ask"
+        },
+        {
+            "action": "csdn_auth_status",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "csdn_get_article",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "csdn_list_articles",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "csdn_verify_article",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "csdn_list_categories",
+            "resource": "*",
+            "effect": "allow"
+        },
+        {
+            "action": "csdn_list_tags",
+            "resource": "*",
+            "effect": "allow"
         }
     ],
     "session": {
@@ -151,15 +196,10 @@
             "csdn": {
                 "type": "local",
                 "command": [
-                    "npx",
-                    "-y",
-                    "csdn-mcp"
+                    "python",
+                    ".harness/scripts/csdn_mcp_launch.py"
                 ],
-                "environment": {
-                    "CSDN_COOKIE": "{env:CSDN_COOKIE}",
-                    "CSDN_USERNAME": "{env:CSDN_USERNAME}"
-                },
-                "enabled": false
+                "enabled": true
             }
         }
     },

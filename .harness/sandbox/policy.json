@@ -14,7 +14,10 @@
             "~/.kube",
             "~/.docker/config.json",
             "**/.env",
-            "**/.env.*"
+            "**/.env.*",
+            "local.properties",
+            "**/local.properties",
+            "**/keystore.properties"
         ],
         "allowWrite": [
             ".",
