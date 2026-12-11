@@ -6,11 +6,16 @@ finalize_task.py — 任务最终化
 前置检查: reviewGate / testGate / buildGate 全部 == passed，
 manualGate == approved（人工本地测试通过）。
 通过则调用 archive.py 归档，并将 sentinel 标记为 completed。
+
+教训固化（可选，不阻塞归档）：归档前若存在 sessions/lessons_draft.md
+（人工测试通过后由主 Agent 提炼，格式见 specs/LESSONS.md），则追加到
+specs/LESSONS.md（按 taskId 去重）、复制到归档目录、删除草稿。
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -23,6 +28,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
 ARCHIVE = ROOT / ".harness/scripts/archive.py"
 CURRENT_STATE = SESSIONS / "current_state.md"
+LESSONS = ROOT / ".harness/specs/LESSONS.md"
+LESSONS_DRAFT = SESSIONS / "lessons_draft.md"
+ARCHIVE_ROOT = ROOT / ".harness/_archive"
 
 REQUIRED_GATES = {
     "reviewGate": "passed",
@@ -34,6 +42,36 @@ REQUIRED_GATES = {
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def solidify_lessons(task_id: str) -> None:
+    """把 lessons_draft.md 固化进 LESSONS.md 与归档目录。缺草稿则跳过。"""
+    if not LESSONS_DRAFT.exists():
+        return
+    draft = LESSONS_DRAFT.read_text(encoding="utf-8").strip()
+    if not draft:
+        LESSONS_DRAFT.unlink()
+        return
+
+    # 幂等：LESSONS.md 已有该任务的条目则不重复追加
+    existing = LESSONS.read_text(encoding="utf-8") if LESSONS.exists() else ""
+    if f"## {task_id}" in existing:
+        print(f"[SKIP] LESSONS.md 已含 {task_id} 条目，跳过累积")
+    else:
+        LESSONS.parent.mkdir(parents=True, exist_ok=True)
+        with LESSONS.open("a", encoding="utf-8") as f:
+            if existing:
+                f.write("\n---\n\n")
+            f.write(f"## {task_id} — {now_iso()[:10]}\n\n{draft}\n")
+        print(f"[OK] 教训已累积到 specs/LESSONS.md")
+
+    # 归档目录存在则放一份副本（在 archive.py 成功之后调用，此处存在即放）
+    target = ARCHIVE_ROOT / task_id
+    if target.is_dir():
+        shutil.copyfile(LESSONS_DRAFT, target / "lessons.md")
+        print(f"[OK] 教训已随任务归档: _archive/{task_id}/lessons.md")
+
+    LESSONS_DRAFT.unlink()
 
 
 def main() -> int:
@@ -66,6 +104,9 @@ def main() -> int:
     if r.returncode != 0:
         print(f"[FAIL] 归档失败:\n{r.stdout}\n{r.stderr}", file=sys.stderr)
         return 1
+
+    # 归档成功后再固化教训，才能把 lessons.md 放进归档目录
+    solidify_lessons(args.task_id)
 
     sentinel = update_sentinel(
         lambda s: s.update(status="completed", completedAt=now_iso()) or s

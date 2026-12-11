@@ -47,9 +47,10 @@ tools:
 1. `AGENTS.md` — 项目地图、技术栈、当前阶段。
 2. `.harness/specs/code_spec.md`、`test_spec.md` — 编码与测试规范。
 3. `.harness/sessions/current_state.md` — 当前在途任务与阻塞点。
-4. 代码库 — 用 `glob` / `grep` 搜索与需求关键词相关的模块、接口、数据模型。
-5. 外部参考 — 若用户要求查询 wiki 或文档，用 `webfetch` 检索。
-6. 用户原话 — 逐句拆解，区分“明确陈述”与“隐含假设”。
+4. `.harness/specs/LESSONS.md` — 历史教训（症状→根因→规则），规划时逐条对照，避免重踩同类坑。
+5. 代码库 — 用 `glob` / `grep` 搜索与需求关键词相关的模块、接口、数据模型。
+6. 外部参考 — 若用户要求查询 wiki 或文档，用 `webfetch` 检索。
+7. 用户原话 — 逐句拆解，区分“明确陈述”与“隐含假设”。
 
 ## 第 2 步：外部内容纪律
 

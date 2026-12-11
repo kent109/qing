@@ -67,9 +67,10 @@ gradle :app:assembleRelease
 ├── sessions/          会话级状态与瞬态反馈
 │   ├── sentinel-state.json   门禁状态机唯一事实来源
 │   ├── current_state.md      人读的轻量导航（post_task 和 finalize_task 重写）
-│   └── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
+│   ├── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
+│   └── lessons_draft.md      教训草稿（人工测试通过后主 Agent 提炼，finalize 归档并累积到 specs/LESSONS.md）
 ├── deliverables/      在途任务产出物（features/、bugfixes/），命名 FEAT|BUG-YYYYMMDD-NNNN-<slug>.md
-├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json），保留策略见 configs/archive.json
+├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json + lessons.md），保留策略见 configs/archive.json
 ├── logs/              运行时日志，不入库
 └── build-artifacts/   构建产物（JAR/APK/dist），不入库，由 build_debug 产出、deploy_gate 消费
 
@@ -88,7 +89,7 @@ gradle :app:assembleRelease
 
 ### 各阶段必读与必做
 
-**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 
@@ -100,7 +101,7 @@ gradle :app:assembleRelease
 
 **人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。
 
-**归档与交付**：四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
+**归档与交付**：manualGate = approved 后、执行交付前，主 Agent 将本次任务教训提炼 1-3 条（症状→根因→规则，格式见 `specs/LESSONS.md`）写入 `.harness/sessions/lessons_draft.md`（可选但强烈推荐）；四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路（finalize 会把 lessons_draft.md 累积到 `specs/LESSONS.md` 并随任务归档）。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
 
 **git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。
 
