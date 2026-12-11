@@ -1,4 +1,4 @@
-# adapter_spec — 智能体适配层契约
+# ADAPTER_SPEC — 智能体适配层契约
 
 harness 的分层铁律：**业务判断与状态机在 Python 策略层，工具特有交互在适配层**。
 更换智能体工具（opencode → Claude Code / Cursor / 其他）时，只允许重写适配层，

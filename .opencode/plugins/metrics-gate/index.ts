@@ -2,7 +2,7 @@
 
 // OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
-// 度量门禁插件：Python 文件编辑完成后运行 .harness/scripts/post_edit.py 检查 code_spec 度量
+// 度量门禁插件：Python 文件编辑完成后运行 .harness/scripts/post_edit.py 检查 CODE_SPEC 度量
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
@@ -44,7 +44,7 @@ async function MetricsGate() {
             if (result.status !== 0) {
                 // 抛出错误 → 模型收到违规列表（注意：after 钩子触发时编辑已落盘，此处是事后拦截）
                 throw new Error(
-                    `code_spec 度量门禁未通过，违规列表如下:\n${result.stdout || result.stderr}`
+                    `CODE_SPEC 度量门禁未通过，违规列表如下:\n${result.stdout || result.stderr}`
                 );
             }
         },

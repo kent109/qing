@@ -17,7 +17,7 @@ flowchart TD
     TA --> C
     TA -.planGate 修复.-> P
     PA --> C[coder 子 Agent<br>仅改 app/ 范围内文件]
-    C --> PE{post_edit.py<br>code_spec 度量门禁}
+    C --> PE{post_edit.py<br>CODE_SPEC 度量门禁}
     PE -->|违规| C
     PE -->|通过| R1{review_gate.py<br>--phase mechanical<br>含 SCOPE-OUT-OF-BOUNDS}
     R1 -->|P0/P1| RF1[pending_review_failure.md]

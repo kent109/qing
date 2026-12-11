@@ -1,4 +1,4 @@
-# code_spec — 编码硬性规范
+# CODE_SPEC — 编码硬性规范
 
 > 本文件中的数值阈值由 `.harness/scripts/check_metrics.py` 在每次编辑后确定性执行。
 > 违反任意一条 → 编辑被阻断，`coder` 必须重构后重试。

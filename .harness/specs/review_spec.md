@@ -1,9 +1,9 @@
-# review_spec — 代码审查规则与判定标准
+# REVIEW_SPEC — 代码审查规则与判定标准
 
 ## 职责边界
 
 本规范定义 `reviewer` 和 `review_gate.py` 的审查规则。
-**不包含测试执行规则**——测试由 `test_spec.md` 和 `test_gate.py` 负责。
+**不包含测试执行规则**——测试由 `TEST_SPEC.md` 和 `test_gate.py` 负责。
 
 ## 机械规则（`review_gate.py --phase mechanical` 执行）
 

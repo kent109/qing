@@ -4,7 +4,7 @@
 post_edit.py — 编辑后度量门禁
 
 由 .opencode/plugins/metrics-gate/index.ts 在 edit/write 后调用。
-读取 code_spec.md 配套的 code_metrics.json，对目标文件做度量：
+读取 CODE_SPEC.md 配套的 code_metrics.json，对目标文件做度量：
 - Python: ast 精确度量
 - Java / TS/JS: 签名正则 + 花括号深度配对的块扫描（零依赖，度量用途的近似）
 违规 → exit 1，插件抛出错误，编辑被阻断。

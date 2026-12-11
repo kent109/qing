@@ -59,7 +59,7 @@ taskId：`BUG-20261209-0001-hello-db-degraded`
 
 ### 根本原因
 
-接口定位与实现错误语义不一致：`/api/hello` 被项目约定为探针型接口（`AGENTS.md` 后端接口清单），"数据库版本展示"是附加信息而非强依赖；实现却将其视为强依赖，缺少"附加信息获取失败时降级输出"的错误处理约定。编码规范（`code_spec.md`）也未对"探针接口不得因依赖故障返回 500 堆栈页"作出约束，缺口由此保留。
+接口定位与实现错误语义不一致：`/api/hello` 被项目约定为探针型接口（`AGENTS.md` 后端接口清单），"数据库版本展示"是附加信息而非强依赖；实现却将其视为强依赖，缺少"附加信息获取失败时降级输出"的错误处理约定。编码规范（`CODE_SPEC.md`）也未对"探针接口不得因依赖故障返回 500 堆栈页"作出约束，缺口由此保留。
 
 ### 逃逸原因
 
@@ -107,7 +107,7 @@ taskId：`BUG-20261209-0001-hello-db-degraded`
 ## 回归证据（交付时填写，本章先固定证据口径）
 
 - 原始复现路径验证结果：重跑"问题现象→复现路径"步骤 1→2→3，修复后步骤 3 的输出满足 AC2 与 AC3，记录实际命令输出作为证据。
-- 自动化测试：本次范围禁止新增测试文件（不新增类），且 `app/backend/src/test/` 当前无测试资产，`test_gate.py` 后端栈判定为 `not_applicable`（依据：testSources 为空）。按 `test_spec.md` 规则标记 `DATA-GAP`：降级路径暂无自动化回归覆盖，回归证据依赖 AC1–AC5 手动执行输出。建议后续任务补充 `HelloController` 单测（模拟 `JdbcTemplate` 抛出 `DataAccessException`，断言降级返回体）以解除 `DATA-GAP`。
+- 自动化测试：本次范围禁止新增测试文件（不新增类），且 `app/backend/src/test/` 当前无测试资产，`test_gate.py` 后端栈判定为 `not_applicable`（依据：testSources 为空）。按 `TEST_SPEC.md` 规则标记 `DATA-GAP`：降级路径暂无自动化回归覆盖，回归证据依赖 AC1–AC5 手动执行输出。建议后续任务补充 `HelloController` 单测（模拟 `JdbcTemplate` 抛出 `DataAccessException`，断言降级返回体）以解除 `DATA-GAP`。
 - 关联路径检查：`HelloController` 仅暴露 `/api/hello` 一个端点，无其他接口受影响；前端成功契约未变，前端零改动。
 
 ## 回归风险与回滚方案

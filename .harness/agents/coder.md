@@ -33,7 +33,7 @@ permissions:
 ## 开工前必须读取
 
 1. 当前任务对应的需求文档（路径由主 Agent 传入，位于 `.harness/deliverables/features/` 或 `bugfixes/`）。
-2. `.harness/specs/code_spec.md` — 编码硬性约束与度量阈值。
+2. `.harness/specs/CODE_SPEC.md` — 编码硬性约束与度量阈值。
 3. 需求文档“验收标准”章节中的每一条可执行断言。
 
 **如果需求文档的 `validate_doc.py` 未通过，或计划门禁未批准，拒绝开始编码并向上报告。**
@@ -48,6 +48,6 @@ permissions:
 
 ## 完成后必须做的事
 
-1. 确认 `code_spec.md` 中的硬性度量（类大小、方法数、函数长度、圈复杂度）没有被本次变更突破。
+1. 确认 `CODE_SPEC.md` 中的硬性度量（类大小、方法数、函数长度、圈复杂度）没有被本次变更突破。
 2. 将改动摘要和涉及的验收标准条目写入回复，供 `verifier` 核对。
 3. **不自行宣布“完成”**。完成与否由 `verifier` 依据可执行证据判定。

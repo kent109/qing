@@ -39,7 +39,7 @@ gradle :app:assembleRelease
 .harness/
 ├── agents/            角色契约（planner/coder/reviewer/verifier），定义职责、权限边界、输出纪律
 ├── skills/            按需加载的多步工作流（requirement-writing、bug-analysis）
-├── specs/             稳定规范，人和 Agent 共读（code_spec / test_spec / review_spec / request_clarify / adapter_spec）
+├── specs/             稳定规范，人和 Agent 共读（CODE_SPEC / TEST_SPEC / REVIEW_SPEC / REQUEST_CLARIFY / ADAPTER_SPEC
 ├── policies/          程序化规则，补充收紧原生 permission（branch_guard.md，配置在 configs/branch_guard_config.json）
 ├── sandbox/           沙箱控制平面（policy.json：可写路径、网络白名单、二进制黑名单）
 ├── configs/           机器可读配置中心（code_metrics / doc_rules / build_stages / test_stages / deploy_targets / sandbox / branch_guard_config / archive）
