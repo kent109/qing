@@ -59,6 +59,7 @@ gradle :app:assembleRelease
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── archive.py            交付物归档与保留策略清理
 │   ├── metrics_report.py     指标汇聚器（只读聚合审计/sentinel/_archive/opencode.db → logs/metrics/）
+│   ├── verify_agents.py      角色注册生效验证（起临时 serve 查 API，逐角色打印，日志 → logs/verify_agents.log）
 │   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）
 ├── hooks/             生命周期拦截逻辑的 Python 实现
 │   ├── pre_tool.py           shell 命令准入规则引擎（分支保护、注入检测、denyWrite）
@@ -89,7 +90,7 @@ gradle :app:assembleRelease
 
 ### 各阶段必读与必做
 
-**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；需要外部参考时按 `configs/knowledge_sources.json` 已配置的知识检索 MCP 工具检索（清单没有合适来源时 webfetch 兜底）；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 

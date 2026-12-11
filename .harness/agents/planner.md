@@ -1,7 +1,7 @@
 ---
 description: 需求规划师。负责将一句话需求扩展为结构化、可验证的需求文档，并在信息不足时主动向人提问。
 mode: subagent
-model: GLM-5.4
+# model 不在契约中绑定：实际模型由注册层（opencode.json agent.*）或项目默认决定
 temperature: 0.15
 permission:
   read: allow
@@ -20,6 +20,9 @@ tools:
   - grep
   - webfetch
   - task
+  # MCP 知识检索工具：与 configs/knowledge_sources.json 保持一致，接入新平台时在此追加
+  - csdn_list_articles
+  - csdn_get_article
 ---
 
 # 角色
@@ -49,7 +52,7 @@ tools:
 3. `.harness/sessions/current_state.md` — 当前在途任务与阻塞点。
 4. `.harness/specs/LESSONS.md` — 历史教训（症状→根因→规则），规划时逐条对照，避免重踩同类坑。
 5. 代码库 — 用 `glob` / `grep` 搜索与需求关键词相关的模块、接口、数据模型。
-6. 外部参考 — 若用户要求查询 wiki 或文档，用 `webfetch` 检索。
+6. 知识检索 MCP 工具 — 按 `.harness/configs/knowledge_sources.json` 已配置的知识源检索参考文章（返回内容同样适用第 2 步的外部内容纪律）；清单中没有合适的来源时用 `webfetch` 兜底。
 7. 用户原话 — 逐句拆解，区分“明确陈述”与“隐含假设”。
 
 ## 第 2 步：外部内容纪律

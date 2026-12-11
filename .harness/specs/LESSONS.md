@@ -37,3 +37,16 @@
 - **根因**：修复前的旧 opencode 进程一直存活，内存中固化失败状态并反复热重载。
 - **规则**：配置/插件类"改了不生效"问题，先 `Get-Process` 查残留进程杀掉重开，
   再验证；日志只反映磁盘状态，不反映运行中进程的内存状态。
+
+### 角色注册：契约 frontmatter 是装饰，必须注册进工具自己的发现路径
+
+- **症状**：`.harness/agents/*.md` 的 frontmatter（mode/permission/tools/model）
+  全部未生效，四角色实际以通用子代理运行；`model: GLM-5.4` 注册后静默回退默认。
+- **根因**：智能体工具只扫描自己的发现路径（opencode 是 opencode.json 的
+  `agent` 键，`.opencode/agent/` 冷启动不扫描）；放在别处的契约文件只会被当作
+  纯文本提示词读入，权限边界形同虚设。无效模型名不报错、静默丢弃。
+- **规则**：换任何工具都要做"注册层对账"——用工具 API 核实每个角色真实注册
+  （opencode：`GET /api/agent?location[directory]=<root>`，须带 location 参数）
+  和模型名存在于 provider 列表；注册壳与契约分离，契约文件是唯一行为规范来源。
+  ClaudeCode 同理：subagent 必须在 `.claude/agents/*.md`，写进 CLAUDE.md 的
+  角色描述只是提示词。

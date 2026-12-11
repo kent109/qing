@@ -1,6 +1,5 @@
 {
     "$schema": "https://opencode.ai/config.json",
-    "model": "longcat25/LongCat-2.5",
     "instructions": [
         ".harness/specs/CODE_SPEC.md",
         ".harness/specs/TEST_SPEC.md",
@@ -232,6 +231,153 @@
                     "effect": "deny"
                 }
             ]
+        },
+        "planner": {
+            "description": "需求规划师（注册壳）。契约唯一事实来源：.harness/agents/planner.md",
+            "mode": "subagent",
+            "temperature": 0.15,
+            "permissions": [
+                {
+                    "action": "read",
+                    "resource": "**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "webfetch",
+                    "resource": "*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "deliverables/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "app/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": "**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "bash",
+                    "resource": "git log*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "bash",
+                    "resource": "git diff*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "bash",
+                    "resource": "*",
+                    "effect": "deny"
+                }
+            ],
+            "prompt": "读取 .harness/agents/planner.md 并严格按其全部契约执行（角色定义、工作原则、外部内容纪律、工作流程、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册，不要凭记忆替代契约内容。"
+        },
+        "coder": {
+            "description": "实现已批准需求文档中的编码任务（注册壳）。契约唯一事实来源：.harness/agents/coder.md",
+            "mode": "subagent",
+            "temperature": 0.1,
+            "permissions": [
+                {
+                    "action": "edit",
+                    "resource": "app/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness/specs/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness/policies/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": "deploy/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": "**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "shell",
+                    "resource": "*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "read",
+                    "resource": "**",
+                    "effect": "allow"
+                }
+            ],
+            "prompt": "读取 .harness/agents/coder.md 并严格按其全部契约执行（开工前必读清单、编码纪律、post_edit 度量门禁、外部内容纪律、输出纪律）。契约中的 steps: 50 轮数上限由你自行遵守：最多 50 轮工具调用，超限即向上报告。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
+        },
+        "reviewer": {
+            "description": "独立代码审查者（注册壳）。契约唯一事实来源：.harness/agents/reviewer.md",
+            "mode": "subagent",
+            "temperature": 0.1,
+            "permissions": [
+                {
+                    "action": "read",
+                    "resource": "**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness/sessions/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "bash",
+                    "resource": "*",
+                    "effect": "allow"
+                }
+            ],
+            "prompt": "读取 .harness/agents/reviewer.md 并严格按其全部契约执行（与测试的界限、工作原则、P0/P1/P2 分级、外部内容纪律、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
+        },
+        "verifier": {
+            "description": "独立验证者（注册壳）。契约唯一事实来源：.harness/agents/verifier.md",
+            "mode": "subagent",
+            "temperature": 0.1,
+            "permissions": [
+                {
+                    "action": "read",
+                    "resource": "**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness/sessions/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "bash",
+                    "resource": "*",
+                    "effect": "allow"
+                }
+            ],
+            "prompt": "读取 .harness/agents/verifier.md 并严格按其全部契约执行（工作原则、not_applicable 判定、退出码判据、外部内容纪律、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
         }
     },
     "plugins": [
