@@ -1,6 +1,17 @@
 {
     "version": 1,
     "mode": "enforce",
+    "sandbox": {
+        "exemptPrefixes": [
+            "python .harness/scripts/",
+            "python .harness/hooks/",
+            "git status",
+            "git log",
+            "git diff",
+            "git show",
+            "git branch"
+        ]
+    },
     "filesystem": {
         "allowRead": [
             ".",

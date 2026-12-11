@@ -27,6 +27,7 @@ from sentinel import update as update_sentinel
 ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
 VALIDATE_DOC = ROOT / ".harness/scripts/validate_doc.py"
+VALIDATE_KNOWLEDGE = ROOT / ".harness/scripts/validate_knowledge.py"
 DOC_RULES = ROOT / ".harness/configs/doc_rules.json"
 FEEDBACK = SESSIONS / "pending_plan_failure.md"
 CURRENT_STATE = SESSIONS / "current_state.md"
@@ -68,6 +69,19 @@ def main() -> int:
         print(f"[DENY] 文档不存在: {doc_path}", file=sys.stderr)
         return 2
 
+    detail = ""
+
+    # 前置：知识源清单校验（planner 规划时将使用这些 MCP 检索源）
+    rk = subprocess.run(
+        [sys.executable, str(VALIDATE_KNOWLEDGE)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    if rk.returncode != 0:
+        detail += (rk.stdout or "") + (rk.stderr or "")
+        print("[FAIL] 知识源清单校验未通过", file=sys.stderr)
+
     r = subprocess.run(
         [
             sys.executable, str(VALIDATE_DOC), str(doc_path),
@@ -77,7 +91,7 @@ def main() -> int:
         capture_output=True,
         text=True,
     )
-    detail = (r.stdout or "") + (r.stderr or "")
+    detail += (r.stdout or "") + (r.stderr or "")
 
     if r.returncode != 0:
         state = update_sentinel(lambda s: s.update(planGate="failed") or s)

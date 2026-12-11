@@ -14,6 +14,31 @@ type AfterOutput = { title: string; output: string; metadata: Record<string, any
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
+// @ts-ignore - 同上
+import { readFileSync } from "node:fs";
+
+// 沙箱豁免白名单（来自 policy.json 的 sandbox.exemptPrefixes）：
+// 仓库可控的确定性命令（harness 脚本/hooks、git 只读）不进沙箱，直接执行。
+// 豁免依据是命令内容而非"主/子 agent 身份"——两者的威胁模型相同。
+let exemptPrefixes: string[] | null = null;
+function loadExemptPrefixes(): string[] {
+    if (exemptPrefixes) return exemptPrefixes;
+    try {
+        const policy = JSON.parse(
+            readFileSync(".harness/sandbox/policy.json", "utf-8")
+        );
+        const list = policy?.sandbox?.exemptPrefixes;
+        exemptPrefixes = Array.isArray(list) ? list : [];
+    } catch {
+        exemptPrefixes = []; // 读不到配置按不豁免处理，fail-closed
+    }
+    return exemptPrefixes;
+}
+
+function isExempt(command: string): boolean {
+    const trimmed = command.trim();
+    return loadExemptPrefixes().some((p) => trimmed.startsWith(p));
+}
 
 // 沙箱解释器探测（结果缓存）：sandbox_run.py 依赖 os.getuid（POSIX 专有），
 // 设计执行环境是 WSL2/Ubuntu——那里通常只有 python3 没有 python；
@@ -41,6 +66,9 @@ async function SandboxBridge() {
 
             const command = output.args?.command;
             if (!command) return;
+
+            // 豁免白名单命中：确定性命令直接执行，不进沙箱
+            if (isExempt(command)) return;
 
             // 将命令改写为“通过 sandbox_run.py 执行”
             output.args.command = [

@@ -44,6 +44,11 @@ stateDiagram-v2
     manual --> manual: --reject → manualGate=failed<br>pending_manual_failure.md → 修复重走
     manual --> all_green: --approve<br>manualGate = approved
     all_green --> delivering: gate-fix-loop CAS 去重<br>注入 deliver 编排
+    note right of delivering
+        finalize 成功时 solidify_lessons：
+        lessons_draft.md 并入 specs/LESSONS.md（按 taskId 去重）
+        副本随任务归档，planner 规划前必读 → 教训闭环
+    end note
     delivering --> completed: finalize → commit/push<br>→ 交付部署成功（debug 本机冒烟<br>/ production 线上需审批）
     delivering --> delivering: 任一步失败即短路 → 修复重跑
     completed --> [*]

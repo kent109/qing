@@ -1,7 +1,7 @@
 flowchart TD
     A[新需求 / bugfix] --> P[planner 子 Agent<br>检索 _archive 历史归档<br>编写需求/修复文档<br>外部内容视为数据]
     P --> PG
-    PG{plan_gate.py --doc-path<br>内部执行 validate_doc.py --strict}
+    PG{plan_gate.py --doc-path<br>先 validate_knowledge.py 知识源校验<br>再 validate_doc.py --strict}
     PG -->|exit 0| PA[planGate = approved<br>taskId / docPath / scopeRoots<br>写入 sentinel]
     PG -->|exit 非零| PF[planGate = failed<br>pending_plan_failure.md<br>current_state.md 更新]
     PF -.-> GFL
@@ -33,17 +33,23 @@ flowchart TD
     PV --> MG{"流程暂停，等待人工输入测试结论<br>（自然语言 → 主 Agent 执行 manual_gate.py 登记）"}
     MG -->|不通过| REJ[manual_gate.py --reject<br>manualGate=failed<br>pending_manual_failure.md]
     MG -->|通过| MGA[manual_gate.py --approve<br>manualGate=approved]
+    MGA -.可选：提炼本次教训.-> LS[主 Agent 写 sessions/lessons_draft.md<br>症状 → 根因 → 规则]
     MGA --> AL{四态全绿?}
     AL -->|是| CAS[gate-fix-loop CAS 去重<br>sentinel_set.py --cas<br>窗口内只注入一次]
+    AL -->|否：仍有门禁未过| GFL
     CAS --> DL["deliver.py 全量<br>finalize → commit/push → 【交付部署】<br>启动服务+健康检查冒烟<br>debug=本机交付验证 / production=线上（需审批）"]
     DL -.与 preview 同一 deploy_gate<br>但目的不同：测试 vs 交付.-> PV
     DL -->|任一步失败即短路| DF[pending_deploy_failure.md]
     DL -->|成功| DONE[completed]
+    DL -.finalize 成功.-> SL[solidify_lessons：<br>lessons_draft.md 并入 specs/LESSONS.md<br>按 taskId 去重幂等，副本随任务归档]
+    SL -.虚线：规划前必读.-> P
     DF -.修复后重跑.-> DL
 
     subgraph SHELLENV[shell 命令准入层]
-        SH[Agent bash 调用] --> PRE{pre_tool.py 准入<br>分支保护 / 注入检测 / denyWrite}
-        PRE -->|allow| RUN[沙箱执行 sandbox_run.py]
+        SH[Agent bash 调用] --> PRE{pre_tool.py 准入<br>分支保护 / 注入检测 / denyWrite<br>同命令窗口内连续拒 3 次 → 熔断<br>（只止损不改判，附停止重试指引）}
+        PRE -->|allow| EX{sandbox-bridge 豁免白名单<br>policy.json sandbox.exemptPrefixes<br>前缀匹配，读不到配置 fail-closed}
+        EX -->|确定性命令命中| DIRECT[直接执行，不进沙箱<br>harness 脚本/hooks、git 只读五命令]
+        EX -->|未命中| RUN[沙箱执行 sandbox_run.py]
         PRE -->|ask| HUMAN["人工确认 → approve_cmd.py 登记哈希<br>同一命令文本有效期内放行"]
         PRE -->|deny| BLOCK[阻断上报，不绕过]
     end
