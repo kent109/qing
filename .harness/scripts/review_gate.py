@@ -16,7 +16,10 @@ import argparse
 import json
 import re
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,7 +42,7 @@ def changed_files() -> list[str]:
         ["git", "diff", "--name-only", "HEAD"],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
@@ -50,7 +53,7 @@ def diff_lines(file: str) -> tuple[list[dict], list[dict]]:
         ["git", "diff", "-U0", "HEAD", "--", file],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     added: list[dict] = []
     removed: list[dict] = []

@@ -23,6 +23,25 @@
   （win32 下 `./gradlew` → gradlew.bat、`mvn/pnpm/gradle` → shutil.which 全路径），
   配置文件里不再写 cmdWindows 双轨字段。
 
+### 构建工具选项串台：Maven 命令混入 Gradle 选项
+
+- **症状**：backend 测试门禁 `mvn test` 失败，exit 非零，误诊为版本/依赖问题。
+- **根因**：`test_stages.json` 的 backend 命令含 `--no-daemon`——这是 Gradle 选项，
+  Maven 3.x/4.x 均无此参数（也无 daemon 概念），mvn 直接解析报错。
+- **规则**：`--no-daemon` 只允许出现在 gradlew 命令中；为 mvn 写命令时逐项核对
+  参数归属（mvn 的等价物是 `-o`/`-llr` 等，构建优化通常不需要）；
+  门禁配置中的每条命令都应在目标工具上实际试跑过再入库。
+
+### Windows：subprocess text=True 必须显式 encoding
+
+- **症状**：`build_debug.py` 打包阶段崩溃——Maven 输出含中文（git commit message）
+  时 UnicodeDecodeError。
+- **根因**：`subprocess.run(text=True)` 未指定 encoding，Windows 默认按 GBK 解码
+  子进程的 UTF-8 输出；全 harness 11 个脚本 18 处同模式，属于系统性隐患。
+- **规则**：所有 `subprocess.run(pipes, text=True)` 一律补
+  `encoding="utf-8", errors="replace"`（replace 保证日志噪音不炸门禁）；
+  新增脚本 code review 时核查此项。
+
 ### opencode 2.x 插件契约
 
 - **症状**：8 个插件全部加载失败（"Plugin export is not a function"）。

@@ -16,7 +16,7 @@ qing/
 
 ## 环境要求
 
-- JDK 25、Maven 3.6.3
+- JDK 25、Maven 3.9.16
 - Node.js 25、pnpm 12
 - PostgreSQL 18（本机 5432 端口）
 - Android SDK + Gradle（移动端构建）

@@ -20,7 +20,10 @@ untrusted_wrap.py — 外部不可信内容的结构分离包装
 from __future__ import annotations
 
 import argparse
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 CLOSING_MARKER = "</untrusted-data>"

@@ -18,6 +18,9 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -76,7 +79,7 @@ def main() -> int:
         [sys.executable, str(VALIDATE_KNOWLEDGE)],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if rk.returncode != 0:
         detail += (rk.stdout or "") + (rk.stderr or "")
@@ -89,7 +92,7 @@ def main() -> int:
         ],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     detail += (r.stdout or "") + (r.stderr or "")
 

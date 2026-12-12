@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +30,7 @@ def run(name: str, args: list[str]) -> None:
     r = subprocess.run(
         [sys.executable, str(SCRIPTS / name)] + args,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if r.returncode != 0:
         print(f"[FAIL] {name}:\n{r.stdout}\n{r.stderr}", file=sys.stderr)

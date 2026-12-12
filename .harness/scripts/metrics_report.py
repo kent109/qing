@@ -19,6 +19,9 @@ import json
 import shutil
 import sqlite3
 import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 import tempfile
 from collections import Counter
 from datetime import datetime, timezone

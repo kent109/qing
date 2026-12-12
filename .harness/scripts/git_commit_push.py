@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,7 +46,7 @@ SECRET_PATTERNS = [
 
 def run(cmd: list[str], check: bool = False) -> subprocess.CompletedProcess:
     return subprocess.run(
-        cmd, cwd=str(ROOT), capture_output=True, text=True, check=check
+        cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", check=check
     )
 
 

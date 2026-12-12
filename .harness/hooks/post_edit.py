@@ -13,6 +13,10 @@ post_edit.py — 编辑后度量门禁
 import ast, json, re, sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 CONFIG_PATH = Path(".harness/configs/code_metrics.json")
 CFG = json.loads(CONFIG_PATH.read_text())
 

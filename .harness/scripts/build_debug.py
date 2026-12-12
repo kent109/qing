@@ -13,7 +13,10 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -86,7 +89,7 @@ def run_stage(stage: dict, log_fh) -> dict:
             cmd,
             cwd=str(cwd),
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as e:
@@ -186,7 +189,7 @@ def main() -> int:
         "stages": results,
         "artifacts": [a for r in results for a in r["artifacts"]],
     }
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    print(json.dumps(output, indent=2))
     return 0 if overall == "passed" else 1
 
 

@@ -14,7 +14,10 @@ from __future__ import annotations
 import fnmatch
 import json
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -38,14 +41,14 @@ def changed_files() -> list[str]:
         ["git", "diff", "--name-only", "HEAD"],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if r.returncode != 0:
         r = subprocess.run(
             ["git", "diff", "--name-only"],
             cwd=str(ROOT),
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
@@ -133,7 +136,7 @@ def run_stage(stage: dict, hits: list[str]) -> dict:
 
     try:
         r = subprocess.run(
-            cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
+            cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
         )
     except subprocess.TimeoutExpired:
         return {

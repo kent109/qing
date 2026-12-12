@@ -17,7 +17,10 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,7 +49,7 @@ def run_doc_gate(doc_path: str) -> None:
     result = subprocess.run(
         [sys.executable, str(VALIDATE_DOC), doc_path, "--strict"],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if result.returncode != 0:
         feedback = result.stdout or result.stderr
@@ -62,7 +65,7 @@ def run_build() -> dict:
     r = subprocess.run(
         [sys.executable, str(BUILD_SCRIPT)],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     try:
         return json.loads(r.stdout)

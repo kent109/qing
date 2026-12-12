@@ -1,10 +1,5 @@
 {
     "$schema": "https://opencode.ai/config.json",
-    "instructions": [
-        ".harness/specs/CODE_SPEC.md",
-        ".harness/specs/TEST_SPEC.md",
-        ".harness/specs/REVIEW_SPEC.md"
-    ],
     "permissions": [
         {
             "action": "read",
@@ -209,6 +204,9 @@
     },
     "agent": {
         "build": {
+            "tools": {
+                "csdn_*": false
+            },
             "permissions": [
                 {
                     "action": "subagent",
@@ -289,6 +287,9 @@
             "description": "实现已批准需求文档中的编码任务（注册壳）。契约唯一事实来源：.harness/agents/coder.md",
             "mode": "subagent",
             "temperature": 0.1,
+            "tools": {
+                "csdn_*": false
+            },
             "permissions": [
                 {
                     "action": "read",
@@ -332,6 +333,9 @@
             "description": "独立代码审查者（注册壳）。契约唯一事实来源：.harness/agents/reviewer.md",
             "mode": "subagent",
             "temperature": 0.1,
+            "tools": {
+                "csdn_*": false
+            },
             "permissions": [
                 {
                     "action": "read",
@@ -360,6 +364,9 @@
             "description": "独立验证者（注册壳）。契约唯一事实来源：.harness/agents/verifier.md",
             "mode": "subagent",
             "temperature": 0.1,
+            "tools": {
+                "csdn_*": false
+            },
             "permissions": [
                 {
                     "action": "read",

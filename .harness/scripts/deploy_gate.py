@@ -20,7 +20,10 @@ import json
 import os
 import signal
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,7 +51,7 @@ def load_config() -> dict:
 def run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(
-            cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout
+            cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(
@@ -211,7 +214,7 @@ def deploy_service(target: dict, cwd: Path) -> dict:
                     "status": "failed",
                     "error": f"进程提前退出 exit={proc.returncode}，日志见 {log_file.relative_to(ROOT)}",
                 }
-            r = subprocess.run(health, capture_output=True, text=True)
+            r = subprocess.run(health, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0:
                 log_fh.close()
                 return {

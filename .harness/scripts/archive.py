@@ -17,7 +17,10 @@ import argparse
 import json
 import shutil
 import subprocess
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,7 +53,7 @@ def git_commit() -> str:
             ["git", "rev-parse", "--short", "HEAD"],
             cwd=str(ROOT),
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         return r.stdout.strip() or "unknown"
     except Exception:

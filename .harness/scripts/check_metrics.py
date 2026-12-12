@@ -5,6 +5,10 @@
 import ast, json, subprocess, sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 CONFIG = json.loads((Path(".harness/configs/code_metrics.json")).read_text())
 
 
@@ -39,7 +43,7 @@ def check_impact_gate() -> list[str]:
             "json",
         ],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
     )
     if result.returncode != 0:
         return [f"impact-gate 阻断: {result.stdout or result.stderr}"]

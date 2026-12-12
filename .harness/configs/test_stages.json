@@ -5,14 +5,12 @@
             "cwd": "app/backend",
             "defaultCmd": [
                 "mvn",
-                "test",
-                "--no-daemon"
+                "test"
             ],
             "scopedCmd": [
                 "mvn",
                 "test",
-                "-Dtest={SELECTOR}",
-                "--no-daemon"
+                "-Dtest={SELECTOR}"
             ],
             "selectorMode": "class",
             "timeout": 600,

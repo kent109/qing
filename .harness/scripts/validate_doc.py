@@ -24,7 +24,10 @@ import argparse
 import copy
 import json
 import re
-import sys
+import sys
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 from typing import Optional
 
@@ -32,6 +35,8 @@ BLOCK, WARN, INFO = "BLOCK", "WARN", "INFO"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sentinel import update as update_sentinel
+
+ROOT = Path(__file__).resolve().parents[2]
 
 # ---------------------------------------------------------------------------
 # 默认规则（可被 --config 指定的 JSON 覆盖）
@@ -211,6 +216,21 @@ def check_document(
         blocks.append(
             f"命名不符合规范: {path.name}（期望如 FEAT-20261203-0001-sales-report.md）"
         )
+
+    # 1.1 taskId 唯一性：同前缀+日期+序号的文档不允许重复（deliverables 与 _archive 均查）。
+    # NNNN 序号由 planner 按当日同前缀已有最大序号 +1 分配，此处做硬性冲突拦截。
+    if re.match(type_rules["namingPattern"], path.name):
+        prefix = path.stem.split("-")[0]
+        for search_dir in (ROOT / ".harness/deliverables", ROOT / ".harness/_archive"):
+            if not search_dir.is_dir():
+                continue
+            for existing in search_dir.rglob(f"{prefix}-*.md"):
+                if existing.name == path.name and existing.resolve() != path.resolve():
+                    blocks.append(
+                        f"taskId 冲突: {path.name} 已存在于 {existing.parent}，"
+                        f"NNNN 序号应取当日同前缀（{prefix}-）已有最大序号 +1"
+                    )
+                    break
 
     sections = parse_sections(text)
     normalized = {normalize_heading(k): v for k, v in sections.items()}
