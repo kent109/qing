@@ -1,0 +1,60 @@
+{
+  "taskId": "FEAT-20261212-0001-hello-git-commit",
+  "archivedAt": "2026-12-12T19:39:26+08:00",
+  "gitCommit": "42d3680",
+  "sourceDoc": ".harness\\deliverables\\features\\FEAT-20261212-0001-hello-git-commit.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar",
+    "app\\frontend\\dist\\assets\\index-CiL4imLl.css",
+    "app\\frontend\\dist\\assets\\index-zLZBIoZ1.js",
+    "app\\frontend\\dist\\index.html",
+    "app\\android\\app\\build\\outputs\\apk\\debug\\Qing_debug_1.0.0.apk"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-12T19:16:12+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261212-191604.log"
+    },
+    {
+      "finishedAt": "2026-12-12T19:09:52+08:00",
+      "overall": "failed",
+      "stages": [],
+      "logPath": null
+    },
+    {
+      "finishedAt": "2026-12-12T19:05:08+08:00",
+      "overall": "failed",
+      "stages": [],
+      "logPath": null
+    }
+  ],
+  "files": [
+    "FEAT-20261212-0001-hello-git-commit.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}

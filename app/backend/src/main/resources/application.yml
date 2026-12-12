@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: qing
+  config:
+    import: "optional:classpath:git.properties"
   datasource:
     url: jdbc:postgresql://localhost:5432/qing
     username: postgres
@@ -22,3 +24,7 @@ spring:
           max-active: 50
           max-idle: 20
           min-idle: 5
+
+qing:
+  git:
+    commit: ${git.commit.id.abbrev:unknown}

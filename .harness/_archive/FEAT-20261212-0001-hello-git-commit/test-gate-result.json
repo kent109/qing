@@ -1,0 +1,31 @@
+{
+  "overall": "passed",
+  "changedFiles": [
+    ".harness/configs/test_stages.json",
+    ".harness/specs/LESSONS.md",
+    "app/backend/pom.xml",
+    "app/backend/src/main/java/com/gemform/qing/web/HelloController.java",
+    "app/backend/src/main/resources/application.yml"
+  ],
+  "stages": [
+    {
+      "name": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "selector": null
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "android",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    }
+  ],
+  "finishedAt": "2026-12-12T19:04:46+08:00"
+}
