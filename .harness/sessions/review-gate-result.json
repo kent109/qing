@@ -1,9 +1,0 @@
-{
-  "phase": "finalize",
-  "taskId": "BUG-20261209-0001-hello-db-degraded",
-  "overall": "pass",
-  "mechanicalVerdict": "pass",
-  "semanticVerdict": "pass",
-  "findings": [],
-  "finishedAt": "2026-12-09T20:21:42+08:00"
-}

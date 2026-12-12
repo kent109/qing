@@ -50,3 +50,55 @@
   和模型名存在于 provider 列表；注册壳与契约分离，契约文件是唯一行为规范来源。
   ClaudeCode 同理：subagent 必须在 `.claude/agents/*.md`，写进 CLAUDE.md 的
   角色描述只是提示词。
+
+---
+
+## opencode-first-run — 2026-12-12 — opencode 首次实跑排障教训
+
+### 权限规则求值顺序：last-match-wins
+
+- **症状**：planner/主 Agent 写 `.harness/deliverables` 被拦；subagent 派发全部被拒，
+  主 Agent 只能亲自规划；coder 尚未开工但按配置也必然被拦。
+- **根因**：opencode 权限数组是**最后匹配的规则生效**（官方文档明确），
+  而全部配置都是"具体 allow 在前、`**` 兜底 deny 在后"，allow 被兜底覆盖。
+- **规则**：opencode.json 所有权限数组一律**宽规则在前、具体例外在后**
+  （`edit ** deny` → 敏感目录 deny → 具体目录 allow）；
+  `subagent *` deny 必须在四个角色 allow 之前。
+
+### 模型退化：LongCat 长上下文下把 tool call 当文本输出
+
+- **症状**：模型打印"历史内容记录：thinking/text/tool_use {...}"（自造的中文标签 +
+  仿 JSON），回合就此结束；用户回复"继续"后复发（退化回合进入上下文自我强化）。
+- **根因**：LongCat-2.5 在 harness 会话的长上下文（三份 spec + 多插件注入 + 大工具列表）
+  下偶发退化成"叙述式输出"而非结构化 tool call；端点原生 function calling 单测正常，
+  是长上下文稳定性问题；"继续"救不回来，因为先例已在上下文中。
+- **规则**：主流程固定 GLM-4.7-flash（实测稳定）；出现退化回合后**不要在原会话继续**，
+  开新会话重发；升级 opencode 版本可降低解析层风险。
+
+### 后台派发子代理导致主会话 idle 停摆
+
+- **症状**：主 Agent 说"已启动 planner 子代理在后台规划/我先等 planner 结果"后回合结束，
+  子代理完成后无人唤醒，流程永久停在 idle；gate-fix-loop 也不注入（无失败门禁）。
+- **根因**：opencode 2.3+ subagent 工具支持 `background: true`，模型自选后台模式；
+  文档声称"子代理完成后通知父会话"，实测通知不可靠；主会话 idle 后没有任何机制续跑。
+- **规则**：task-gate 插件在 `tool.execute.before` 强制改写 `background=false`
+  （机制兜底，不依赖模型自觉）；AGENTS.md 核心规则同时声明前台派发。
+
+### 交互组件不可靠时用纯文本提问
+
+- **症状**：主 Agent 用 opencode 2.5 原生 question 工具提问，用户作答后无任何反应；
+  DB 中 question 工具永远 `running`，答案未产生任何消息。
+- **根因**：跨版本升级后交互组件（question 工具）的答案事件丢失，且无超时兜底。
+- **规则**：AGENTS.md 约定需要用户决策时**用纯文本提问**，禁用 question 交互工具；
+  遇到卡住的 question，先 Esc 中断再以普通消息回答。
+
+### 竞态：误判子代理未落盘导致重复派发
+
+- **症状**：主 Agent 读到旧版文档后认定"修订未落盘"，重复派发第二个 planner，
+  两个子代理并行编辑同一文件。
+- **根因**：后台派发下主 Agent 在子代理仍在工作时读取文件，读到中间态；
+  加上 LongCat 前次中断留下的"修订可能未落盘"记忆。
+- **规则**：判读文件状态以**门禁脚本输出为准**（validate_doc/plan_gate 的退出码），
+  不凭肉眼比对；同一文档同一时间只允许一个 planner 持有（前台派发天然满足）。
+  task-gate 插件机制兜底：强制前台派发（`background=false`）+ 并发拦截
+  （同一时刻只允许一个子代理，活跃标记带 30 分钟陈旧豁免防中断卡死）。

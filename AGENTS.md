@@ -29,9 +29,12 @@ gradle :app:assembleRelease
 ## 注意事项
 
 - Hibernate 只建表不建库，首次需手动 `CREATE DATABASE qing`。库不存在时 Hikari 启动即失败。
-- 启动后端前确认 `POSTGRES_PASSWORD` 已注入当前进程；缺失时占位符不会被解析，会直接以认证失败告终。
+- 启动后端前确认 `POSTGRES_PASSWORD` 已注入当前进程；缺失时占位符不会被解析，会直接以认证失败告终。密码值放根目录 `local.properties`（不入库），启动前注入：`$env:POSTGRES_PASSWORD = (((Get-Content local.properties) | Where-Object { $_ -match '^\s*POSTGRES_PASSWORD\s*=' }) -replace '^\s*POSTGRES_PASSWORD\s*=\s*','').Trim()`。
 - pnpm 12 默认拦截依赖构建脚本，esbuild 需要放行。放行记录在 `app/frontend/pnpm-workspace.yaml` 的 `allowBuilds`，不要删。
 - 常驻服务验证时放后台启动，用带短超时的 HTTP 请求确认，不要在前台阻塞等待。
+- opencode 主流程模型固定 GLM-4.7-flash：LongCat 在长上下文下会把 tool call 退化成纯文本输出（教训见 `specs/LESSONS.md` opencode-first-run 节）；出现退化回合不要在原会话"继续"，开新会话重发。
+- 需要用户决策时用**纯文本提问**，禁用 question 交互工具（跨版本答案事件丢失且无超时兜底）。
+- 派发子 Agent 一律前台等待（task-gate 插件已强制 `background=false`）；判读文件/门禁状态以脚本退出码为准，不凭肉眼比对文件内容。
 
 ## .harness 目录说明
 
@@ -85,7 +88,7 @@ gradle :app:assembleRelease
 - 门禁脚本的**退出码**是唯一成功判据：0 = 通过，非零 = 不通过。不要用“日志看起来正常”替代退出码。
 - 门禁失败时读 `sessions/pending_*.md` 获取反馈；修复后重跑对应门禁，成功时文件自动清除。
 - 任务预算：`configs/budgets.json` 定义时长/高风险/Token/成本上限（sentinel.budget 持久化累计；Token/成本从 OpenCode 会话 API 现算），gate-fix-loop 在 idle 入口统一检查，超限停止自动流程转人工；时长预算在人工测试阶段（manualGate=pending）冻结；免费模型 cost 恒为 0，成本预算需付费模型才生效（maxCostUsd>0 启用）。
-- 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来“通过”门禁。
+- 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来"通过"门禁。
 - 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
 
 ### 各阶段必读与必做

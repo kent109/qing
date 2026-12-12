@@ -2,7 +2,12 @@
 
 // OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
 
-// 任务门禁插件：拦截 post_task.py 命令，补全 taskId/doc-path，并同步执行门禁检查
+// 任务门禁插件：
+// 1. 拦截 post_task.py 命令，补全 taskId/doc-path，并同步执行门禁检查
+// 2. 强制 subagent 派发前台执行（background=false）：后台派发后主会话回合即结束
+//    进入 idle，子代理完成通知实测不可靠，流程会停摆
+// 3. 禁止并发子代理派发：harness 流程严格串行（planner→coder→reviewer→verifier），
+//    同一时刻只允许一个子代理运行，防止两个 agent 并行编辑同一文件
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
@@ -11,12 +16,37 @@ import { readFileSync } from "node:fs";
 
 type ToolHookInput = { tool: string; sessionID: string; callID: string };
 type BeforeOutput = { args: Record<string, any> };
+type AfterOutput = { title: string; output: string; metadata: Record<string, any> };
 
 const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
+
+// 并发拦截标记：超过 30 分钟视为孤儿标记（前次派发被中断未正常收尾），自动放行，
+// 避免中断场景下标记卡死导致所有后续派发被永久拒绝
+let activeSubagent: { agent: string; startedAt: number } | null = null;
+const SUBAGENT_STALE_MS = 30 * 60 * 1000;
 
 async function TaskGate() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
+            if (input.tool === "subagent" || input.tool === "task") {
+                const now = Date.now();
+                if (activeSubagent && now - activeSubagent.startedAt < SUBAGENT_STALE_MS) {
+                    throw new Error(
+                        `task-gate: 已有子代理（${activeSubagent.agent}）在运行，禁止并发派发。` +
+                        "请等待其完成并基于其结果行动；如怀疑上次派发被中断遗留孤儿会话，" +
+                        "先用门禁脚本退出码核实状态，再重新派发。"
+                    );
+                }
+                // 强制前台派发：无论模型是否设置 background=true，一律改写为 false，
+                // 使主会话同步等待子代理结果，不产生 idle 停摆
+                output.args.background = false;
+                activeSubagent = {
+                    agent: String(output.args?.agent ?? "unknown"),
+                    startedAt: now,
+                };
+                return;
+            }
+
             if (input.tool !== "bash") return;
             let cmd = output.args?.command ?? "";
             if (!/post_task\.py/.test(cmd)) return;
@@ -55,6 +85,13 @@ async function TaskGate() {
             const r = spawnSync("python", cmd.split(" ").slice(1), { encoding: "utf-8" });
             if (r.status !== 0) {
                 throw new Error(`task-gate 门禁未通过:\n${r.stdout}\n${r.stderr}`);
+            }
+        },
+
+        "tool.execute.after": async (input: ToolHookInput, _output: AfterOutput) => {
+            // 子代理运行结束（成功或失败）即清除并发标记，放行下一次派发
+            if (input.tool === "subagent" || input.tool === "task") {
+                activeSubagent = null;
             }
         },
     };

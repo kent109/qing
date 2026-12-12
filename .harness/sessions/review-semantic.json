@@ -1,6 +1,0 @@
-{
-  "taskId": "BUG-20261209-0001-hello-db-degraded",
-  "verdict": "pass",
-  "findings": [],
-  "summary": "实现与方案吻合：查询包入 try/catch（L28-L42），仅捕获 DataAccessException，非数据访问异常仍上抛 500（符合 R2）。正常路径逐字不变（AC1）；降级返回 200+database=unavailable，message/timestamp 不变（AC2）；响应为 JSON（AC3）；键集合一致（AC4）；按请求查询，恢复后自然回归（AC5）。异常覆盖恰当，WARN 无凭证泄漏，无指令文本与噪音，机械审查无遗漏。"
-}

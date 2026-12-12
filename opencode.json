@@ -43,8 +43,8 @@
         },
         {
             "action": "edit",
-            "resource": "app/**",
-            "effect": "allow"
+            "resource": "**",
+            "effect": "deny"
         },
         {
             "action": "edit",
@@ -73,8 +73,13 @@
         },
         {
             "action": "edit",
-            "resource": "**",
-            "effect": "deny"
+            "resource": ".harness/deliverables/**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": "app/**",
+            "effect": "allow"
         },
         {
             "action": "shell",
@@ -118,6 +123,11 @@
         },
         {
             "action": "subagent",
+            "resource": "*",
+            "effect": "deny"
+        },
+        {
+            "action": "subagent",
             "resource": "planner",
             "effect": "allow"
         },
@@ -135,11 +145,6 @@
             "action": "subagent",
             "resource": "verifier",
             "effect": "allow"
-        },
-        {
-            "action": "subagent",
-            "resource": "*",
-            "effect": "deny"
         },
         {
             "action": "csdn_*",
@@ -207,6 +212,11 @@
             "permissions": [
                 {
                     "action": "subagent",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "subagent",
                     "resource": "planner",
                     "effect": "allow"
                 },
@@ -224,11 +234,6 @@
                     "action": "subagent",
                     "resource": "verifier",
                     "effect": "allow"
-                },
-                {
-                    "action": "subagent",
-                    "resource": "*",
-                    "effect": "deny"
                 }
             ]
         },
@@ -249,8 +254,8 @@
                 },
                 {
                     "action": "edit",
-                    "resource": "deliverables/**",
-                    "effect": "allow"
+                    "resource": "**",
+                    "effect": "deny"
                 },
                 {
                     "action": "edit",
@@ -259,7 +264,12 @@
                 },
                 {
                     "action": "edit",
-                    "resource": "**",
+                    "resource": ".harness/deliverables/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "bash",
+                    "resource": "*",
                     "effect": "deny"
                 },
                 {
@@ -271,11 +281,6 @@
                     "action": "bash",
                     "resource": "git diff*",
                     "effect": "allow"
-                },
-                {
-                    "action": "bash",
-                    "resource": "*",
-                    "effect": "deny"
                 }
             ],
             "prompt": "读取 .harness/agents/planner.md 并严格按其全部契约执行（角色定义、工作原则、外部内容纪律、工作流程、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册，不要凭记忆替代契约内容。"
@@ -286,9 +291,19 @@
             "temperature": 0.1,
             "permissions": [
                 {
-                    "action": "edit",
-                    "resource": "app/**",
+                    "action": "read",
+                    "resource": "**",
                     "effect": "allow"
+                },
+                {
+                    "action": "shell",
+                    "resource": "*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "**",
+                    "effect": "deny"
                 },
                 {
                     "action": "edit",
@@ -307,17 +322,7 @@
                 },
                 {
                     "action": "edit",
-                    "resource": "**",
-                    "effect": "deny"
-                },
-                {
-                    "action": "shell",
-                    "resource": "*",
-                    "effect": "allow"
-                },
-                {
-                    "action": "read",
-                    "resource": "**",
+                    "resource": "app/**",
                     "effect": "allow"
                 }
             ],
@@ -334,8 +339,8 @@
                     "effect": "allow"
                 },
                 {
-                    "action": "edit",
-                    "resource": ".harness/sessions/**",
+                    "action": "bash",
+                    "resource": "*",
                     "effect": "allow"
                 },
                 {
@@ -344,8 +349,8 @@
                     "effect": "deny"
                 },
                 {
-                    "action": "bash",
-                    "resource": "*",
+                    "action": "edit",
+                    "resource": ".harness/sessions/**",
                     "effect": "allow"
                 }
             ],
@@ -362,8 +367,8 @@
                     "effect": "allow"
                 },
                 {
-                    "action": "edit",
-                    "resource": ".harness/sessions/**",
+                    "action": "bash",
+                    "resource": "*",
                     "effect": "allow"
                 },
                 {
@@ -372,8 +377,8 @@
                     "effect": "deny"
                 },
                 {
-                    "action": "bash",
-                    "resource": "*",
+                    "action": "edit",
+                    "resource": ".harness/sessions/**",
                     "effect": "allow"
                 }
             ],

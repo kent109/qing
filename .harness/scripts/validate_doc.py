@@ -172,6 +172,12 @@ def record_scope_roots(path: Path) -> list[str]:
     roots = extract_scope_roots(path.read_text(encoding="utf-8"))
 
     def _apply(state: dict) -> None:
+        # 新任务起点：taskId 变化时重置全部任务级门禁。
+        # 上一单终态（review/test/build=passed）若不重置，post_task 的四态校验
+        # 会被遗留值欺骗，新任务的门禁全部被跳过。
+        if state.get("taskId") != path.stem:
+            for gate in ("reviewGate", "testGate", "buildGate", "manualGate"):
+                state[gate] = "pending"
         state["taskId"] = path.stem
         state["docPath"] = str(path).replace("\\", "/")
         state["scopeRoots"] = roots
