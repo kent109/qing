@@ -123,14 +123,17 @@ def _pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
-    except OSError:
+    except (OSError, SystemError, ValueError):
+        # Python 3.12 起 Windows 上 os.kill 的部分错误以 SystemError 包装抛出
+        # （"returned a result with an exception set"），仅接 OSError 会击穿。
         return False
 
 
 def stop_existing(pid_file: Path) -> None:
     """停止旧进程：SIGTERM → 最多等 10 秒 → SIGKILL。
     Windows 上 os.kill 对已死进程抛 OSError(WinError 87) 而非
-    ProcessLookupError，所有信号调用统一按 OSError 兜底。"""
+    ProcessLookupError，且 3.12 起部分错误被包装为 SystemError，
+    所有信号调用统一按 (OSError, SystemError) 兜底。"""
     if not pid_file.exists():
         return
     try:
@@ -141,7 +144,7 @@ def stop_existing(pid_file: Path) -> None:
     if _pid_alive(pid):
         try:
             os.kill(pid, signal.SIGTERM)
-        except OSError:
+        except (OSError, SystemError):
             pass
         for _ in range(20):
             time.sleep(0.5)
@@ -150,7 +153,7 @@ def stop_existing(pid_file: Path) -> None:
         if _pid_alive(pid):
             try:
                 os.kill(pid, signal.SIGKILL)
-            except OSError:
+            except (OSError, SystemError):
                 pass
     pid_file.unlink(missing_ok=True)
 

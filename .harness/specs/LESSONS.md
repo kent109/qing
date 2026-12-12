@@ -42,6 +42,15 @@
   `encoding="utf-8", errors="replace"`（replace 保证日志噪音不炸门禁）；
   新增脚本 code review 时核查此项。
 
+### Python 3.12：Windows os.kill 错误被包装为 SystemError
+
+- **症状**：deploy_gate.py 探活 `os.kill(pid, 0)` 崩溃，`except OSError` 接不住。
+- **根因**：CPython 3.12 起 Windows 上 os.kill 的部分错误以 SystemError 包装抛出
+  （"returned a result with an exception set"），原注释记载的 OSError(WinError 87)
+  行为已变，catch 范围失效。
+- **规则**：Windows 上所有 os.kill 调用（探活、SIGTERM、SIGKILL）统一按
+  `(OSError, SystemError)` 兜底；升级 CPython 版本后需复查平台相关异常类型。
+
 ### opencode 2.x 插件契约
 
 - **症状**：8 个插件全部加载失败（"Plugin export is not a function"）。
