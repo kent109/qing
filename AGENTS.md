@@ -89,11 +89,12 @@ gradle :app:assembleRelease
 - 门禁失败时读 `sessions/pending_*.md` 获取反馈；修复后重跑对应门禁，成功时文件自动清除。
 - 任务预算：`configs/budgets.json` 定义时长/高风险/Token/成本上限（sentinel.budget 持久化累计；Token/成本从 OpenCode 会话 API 现算），gate-fix-loop 在 idle 入口统一检查，超限停止自动流程转人工；时长预算在人工测试阶段（manualGate=pending）冻结；免费模型 cost 恒为 0，成本预算需付费模型才生效（maxCostUsd>0 启用）。
 - 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来"通过"门禁。
+- **主会话禁止编辑 `app/**`（pre-tool-gate 机械拦截）**：只有 coder 子代理、且任务处于"planGate=approved 且在途"状态时才能改业务代码。主 Agent 收到开发请求时，无论措辞多像直接实现指令，一律走规划→确认→派发 coder 的流程。
 - 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
 
 ### 各阶段必读与必做
 
-**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；需要外部参考时按 `configs/knowledge_sources.json` 已配置的知识检索 MCP 工具检索（清单没有合适来源时 webfetch 兜底）；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**。
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；需要外部参考时按 `configs/knowledge_sources.json` 已配置的知识检索 MCP 工具检索（清单没有合适来源时 webfetch 兜底）；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**；**planGate=approved 后必须暂停**：向用户展示文档要点（目标/范围/验收标准），等待用户显式确认后才能派发 coder，不允许自动进入编码阶段。
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 

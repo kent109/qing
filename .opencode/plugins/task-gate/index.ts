@@ -8,6 +8,7 @@
 //    进入 idle，子代理完成通知实测不可靠，流程会停摆
 // 3. 禁止并发子代理派发：harness 流程严格串行（planner→coder→reviewer→verifier），
 //    同一时刻只允许一个子代理运行，防止两个 agent 并行编辑同一文件
+// 4. 派发 coder 前硬校验 sentinel.planGate == approved：文档未过计划门禁禁止编码
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
@@ -37,11 +38,32 @@ async function TaskGate() {
                         "先用门禁脚本退出码核实状态，再重新派发。"
                     );
                 }
+                const agentName = String(output.args?.agent ?? output.args?.subagent_type ?? "unknown");
+
+                // 硬拦截：派发 coder 前必须 planGate == approved
+                if (agentName === "coder") {
+                    let planGate = "";
+                    try {
+                        planGate = String(
+                            (JSON.parse(readFileSync(SENTINEL_PATH, "utf-8") ) as any).planGate ?? ""
+                        );
+                    } catch {
+                        // 读不到 sentinel 按未批准处理，fail-closed
+                    }
+                    if (planGate !== "approved") {
+                        throw new Error(
+                            `task-gate: planGate=${planGate || "(missing)"}，未过计划门禁禁止编码。` +
+                            "请先完成规划文档并通过 plan_gate.py（exit 0），" +
+                            "并向用户展示文档要点、获得显式确认后，再派发 coder。"
+                        );
+                    }
+                }
+
                 // 强制前台派发：无论模型是否设置 background=true，一律改写为 false，
                 // 使主会话同步等待子代理结果，不产生 idle 停摆
                 output.args.background = false;
                 activeSubagent = {
-                    agent: String(output.args?.agent ?? "unknown"),
+                    agent: agentName,
                     startedAt: now,
                 };
                 return;
