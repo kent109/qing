@@ -1,0 +1,70 @@
+{
+  "taskId": "FEAT-20261213-02-settings-item-icons",
+  "archivedAt": "2026-12-13T20:37:07+08:00",
+  "gitCommit": "91e72ff",
+  "sourceDoc": ".harness\\deliverables\\features\\FEAT-20261213-02-settings-item-icons.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar",
+    "app\\frontend\\dist\\assets\\index-CiL4imLl.css",
+    "app\\frontend\\dist\\assets\\index-zLZBIoZ1.js",
+    "app\\frontend\\dist\\index.html",
+    "app\\android\\app\\build\\outputs\\apk\\debug\\Qing_debug_1.0.0.apk"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-13T19:53:33+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261213-195325.log"
+    },
+    {
+      "finishedAt": "2026-12-13T19:38:01+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261213-193753.log"
+    }
+  ],
+  "files": [
+    "FEAT-20261213-02-settings-item-icons.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}

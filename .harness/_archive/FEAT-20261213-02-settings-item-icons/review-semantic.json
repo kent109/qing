@@ -1,0 +1,51 @@
+{
+  "taskId": "FEAT-20261213-0002-settings-item-icons",
+  "round": 2,
+  "scope": "第二轮尺寸修复（32dp 圆形背景 + 4dp padding）独立语义审查",
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable/bg_setting_icon.xml",
+      "line": 1,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "15 个新增 bg_setting_icon*.xml 均带 UTF-8 BOM（EF BB BF），与同目录既有 drawable（bg_location.xml、ic_chevron_right.xml 及 14 张 ic_*_setting.xml）均无 BOM 的约定不一致；aapt2 通常可容忍，但属生成痕迹，建议统一去 BOM。",
+      "evidence": "bg_setting_icon.xml:1 首 3 字节 [239,187,191]；res/drawable 下仅这 15 个新文件带 BOM。"
+    },
+    {
+      "id": "R-002",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable/ic_theme_setting.xml",
+      "line": 1,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "ic_theme_setting.xml 为纯 LF（26 LF / 0 CRLF），与其余 13 张 ic_*_setting.xml 的 CRLF 不一致；AGENTS.md 要求新建文本文件用 CRLF。该文件为本任务前序产物、非本轮改动，但仍在本次交付集内，建议一并对齐。",
+      "evidence": "ic_theme_setting.xml: CRLF=0 LF=26；同目录其余 ic_*_setting.xml 均为 CRLF。"
+    },
+    {
+      "id": "R-003",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/values/colors.xml",
+      "line": 145,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "values/colors.xml 末尾无换行（No newline at end of file），与 values-night/colors.xml 末尾 CRLF 不一致；HEAD 版本即无换行，属既有状态，非本轮引入，仅记录。",
+      "evidence": "colors.xml 末字节 0x3E（>）；values-night/colors.xml 末字节 0x0D 0x0A。"
+    }
+  ],
+  "verified": {
+    "scope": "变更文件全部落在 sentinel.scopeRoots 内（SettingsActivity.kt / item_setting.xml / drawable/ / values(-night)/colors.xml），无越界；机械阶段 review-mechanical.json verdict=pass 且 findings 为空，未重复报告。",
+    "size_consistency": "item_setting.xml:14-18 为 32dp/32dp/4dp；15 个 bg_setting_icon*.xml 的 <size> 全部 32dp x 32dp、shape=oval；全仓无残留 36dp/40dp（item_setting.xml 中 6dp 为既有 colorPreview margin，非图标位）。",
+    "icon_body_untouched": "14 张 ic_*_setting.xml 均为 untracked（无 git 基线），mtime 12:30-12:37 早于本轮修复（17:59），未被本轮触碰；fillColor 全部 @android:color/white，尺寸 12x24dp + 29dp/26dp 各 1（固有尺寸，非 32dp/36dp 残留）。",
+    "doc_gate": "validate_doc.py --strict 退出码 0（PASSED，0 block / 0 warn）。",
+    "ac_scripted": "AC1/AC2/AC3/AC4/AC5/AC6/AC9 逐条脚本核验全部 True；AC7/AC8 属构建验证，按契约不由本角色执行（由 verifier/buildGate 判定）。",
+    "mapping": "14 个 key 对应 ic_*_setting 与 bg_setting_icon_1..14 一一对应，无缺漏、无错位。",
+    "day_night": "values 与 values-night 的 setting_icon_bg_1..14 名称集合相同、各 14 值互异、日夜无同值；前 7 色复用 disc_playing_color_1..7，后 7 色独立。",
+    "interaction_logic": "未改 SettingsActivity.kt 交互/结构（仅新增 iconRes/iconBgColor 字段与绑定）；iconRes==0 时 ivSettingIcon GONE，行布局不位移（REQ-SET-008）。"
+  },
+  "potential_defects_reviewed": [
+    "32dp 背景 + 4dp padding 有效区 24dp，与图标固有 24dp 一致，图标完整可读（AC6 断言 + 固有尺寸核验）。",
+    "日间 14 色中 #FFFFE64E/#FFFF7F00/#FFFF4081/#FFFFAB00/#FFFF6E40 与白图标对比度 1.01-1.14，偏低，但属需求 A-5 已声明的假设与 R-1 风险，且人工测试已接受该配色，非本轮尺寸修复引入，不构成阻断。",
+    "行内容器 weight=1，图标位 32dp+12dp margin 固定，长标题/摘要换行由 weight 自适应；R-2 已声明，未发现结构性挤压。",
+    "日夜适配成立：values-night 同名资源齐全，主题 DayNight。"
+  ],
+  "verdict": "pass"
+}

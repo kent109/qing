@@ -64,6 +64,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = true,
                 isFirst = true,
                 isLast = false,
+                iconRes = R.drawable.ic_equalizer_setting,
+                iconBgColor = R.drawable.bg_setting_icon_1,
                 onClick = {
                     startActivity(Intent(this, EqualizerActivity::class.java))
                 }
@@ -76,6 +78,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = true,
                 isFirst = false,
                 isLast = false,
+                iconRes = R.drawable.ic_lyrics_setting,
+                iconBgColor = R.drawable.bg_setting_icon_2,
                 onClick = {
                     startActivity(Intent(this, LyricsOptionsActivity::class.java))
                 }
@@ -88,6 +92,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = true,
                 isFirst = false,
                 isLast = false,
+                iconRes = R.drawable.ic_theme_setting,
+                iconBgColor = R.drawable.bg_setting_icon_3,
                 onClick = {
                     startActivity(Intent(this, ThemeSettingActivity::class.java))
                 }
@@ -100,6 +106,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = true,
                 isFirst = false,
                 isLast = false,
+                iconRes = R.drawable.ic_filter_setting,
+                iconBgColor = R.drawable.bg_setting_icon_4,
                 onClick = {
                     startActivity(Intent(this, ScanFilterActivity::class.java))
                 }
@@ -112,6 +120,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = true,
                 isFirst = false,
                 isLast = false,
+                iconRes = R.drawable.ic_language_setting,
+                iconBgColor = R.drawable.bg_setting_icon_5,
                 onClick = {
                     startActivity(Intent(this, LanguageChooseActivity::class.java))
                 }
@@ -124,6 +134,8 @@ class SettingsActivity : BaseActivity() {
                 hasChevron = false,
                 isFirst = false,
                 isLast = true,
+                iconRes = R.drawable.ic_clean_setting,
+                iconBgColor = R.drawable.bg_setting_icon_6,
                 onClick = {
                     showClearCacheDialog()
                 }
@@ -146,7 +158,9 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = false,
                     isFirst = true,
                     isLast = false,
-                    type = SettingItemType.SWITCH
+                    type = SettingItemType.SWITCH,
+                    iconRes = R.drawable.ic_update_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_7
                 ),
                 SettingItem(
                     key = "version",
@@ -155,6 +169,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = false,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_version_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_8,
                     onClick = {
                         // 取消 MainActivity 中待执行的静默检查任务，避免重复检查
                         MainActivity.cancelPendingAutoUpdateCheck()
@@ -167,6 +183,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = false,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_share_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_9,
                     onClick = {
                         shareAppImage()
                     }
@@ -177,6 +195,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = true,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_feedback_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_10,
                     onClick = {
                         startActivity(Intent(this, FeedbackActivity::class.java))
                     }
@@ -187,6 +207,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = true,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_manual_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_11,
                     onClick = {
                         startActivity(Intent(this, ManualActivity::class.java))
                     }
@@ -197,6 +219,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = true,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_privacy_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_12,
                     onClick = {
                         startActivity(
                             Intent(this, DocViewerActivity::class.java)
@@ -213,6 +237,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = true,
                     isFirst = false,
                     isLast = false,
+                    iconRes = R.drawable.ic_agreement_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_13,
                     onClick = {
                         startActivity(
                             Intent(this, DocViewerActivity::class.java)
@@ -229,6 +255,8 @@ class SettingsActivity : BaseActivity() {
                     hasChevron = true,
                     isFirst = false,
                     isLast = true,
+                    iconRes = R.drawable.ic_permission_setting,
+                    iconBgColor = R.drawable.bg_setting_icon_14,
                     onClick = {
                         startActivity(Intent(this, PermissionListActivity::class.java))
                     }
@@ -343,6 +371,16 @@ class SettingsActivity : BaseActivity() {
     ): View {
         val view = inflater.inflate(R.layout.item_setting, parent, false)
 
+        // 设置图标（无图标资源时隐藏图标位，行布局不位移）
+        val ivSettingIcon = view.findViewById<android.widget.ImageView>(R.id.ivSettingIcon)
+        if (item.iconRes != 0) {
+            ivSettingIcon.visibility = View.VISIBLE
+            ivSettingIcon.setImageResource(item.iconRes)
+            ivSettingIcon.setBackgroundResource(item.iconBgColor)
+        } else {
+            ivSettingIcon.visibility = View.GONE
+        }
+
         // 设置标题
         view.findViewById<android.widget.TextView>(R.id.tvTitle).text = item.title
 
@@ -430,7 +468,11 @@ class SettingsActivity : BaseActivity() {
         val isFirst: Boolean = false,
         val isLast: Boolean = false,
         val onClick: (() -> Unit)? = null,
-        val type: SettingItemType = SettingItemType.NORMAL
+        val type: SettingItemType = SettingItemType.NORMAL,
+        /** 图标资源 id；0 表示无图标，图标位隐藏 */
+        val iconRes: Int = 0,
+        /** 圆形背景 drawable 资源 id（bg_setting_icon_N） */
+        val iconBgColor: Int = 0
     )
 
     /**

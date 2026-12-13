@@ -1,0 +1,38 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261213-02-settings-item-icons",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": true,
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable/bg_setting_icon.xml",
+      "line": 1,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "15 个新增 bg_setting_icon*.xml 均带 UTF-8 BOM（EF BB BF），与同目录既有 drawable（bg_location.xml、ic_chevron_right.xml 及 14 张 ic_*_setting.xml）均无 BOM 的约定不一致；aapt2 通常可容忍，但属生成痕迹，建议统一去 BOM。",
+      "evidence": "bg_setting_icon.xml:1 首 3 字节 [239,187,191]；res/drawable 下仅这 15 个新文件带 BOM。"
+    },
+    {
+      "id": "R-002",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable/ic_theme_setting.xml",
+      "line": 1,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "ic_theme_setting.xml 为纯 LF（26 LF / 0 CRLF），与其余 13 张 ic_*_setting.xml 的 CRLF 不一致；AGENTS.md 要求新建文本文件用 CRLF。该文件为本任务前序产物、非本轮改动，但仍在本次交付集内，建议一并对齐。",
+      "evidence": "ic_theme_setting.xml: CRLF=0 LF=26；同目录其余 ic_*_setting.xml 均为 CRLF。"
+    },
+    {
+      "id": "R-003",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/values/colors.xml",
+      "line": 145,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "values/colors.xml 末尾无换行（No newline at end of file），与 values-night/colors.xml 末尾 CRLF 不一致；HEAD 版本即无换行，属既有状态，非本轮引入，仅记录。",
+      "evidence": "colors.xml 末字节 0x3E（>）；values-night/colors.xml 末字节 0x0D 0x0A。"
+    }
+  ],
+  "finishedAt": "2026-12-13T19:53:11+08:00"
+}

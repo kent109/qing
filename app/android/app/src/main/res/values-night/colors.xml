@@ -112,4 +112,20 @@
 
     <!-- 超链接颜色 -->
     <color name="privacy_link_color">#FF295CDA</color>
+
+    <!-- 设置项图标圆形背景填充色（14 色，夜间）：前 7 色复用 disc_playing_color_1..7 夜间值 -->
+    <color name="setting_icon_bg_1">#FFBA1818</color>
+    <color name="setting_icon_bg_2">#FFD96C00</color>
+    <color name="setting_icon_bg_3">#FFD1BC0C</color>
+    <color name="setting_icon_bg_4">#FF0ABE11</color>
+    <color name="setting_icon_bg_5">#FF05ACBC</color>
+    <color name="setting_icon_bg_6">#FF295CDA</color>
+    <color name="setting_icon_bg_7">#FFA020DC</color>
+    <color name="setting_icon_bg_8">#FF00897B</color>
+    <color name="setting_icon_bg_9">#FF5C8DDB</color>
+    <color name="setting_icon_bg_10">#FFD81B60</color>
+    <color name="setting_icon_bg_11">#FFC98B00</color>
+    <color name="setting_icon_bg_12">#FF3D9970</color>
+    <color name="setting_icon_bg_13">#FFD84315</color>
+    <color name="setting_icon_bg_14">#FF5E35B1</color>
 </resources>

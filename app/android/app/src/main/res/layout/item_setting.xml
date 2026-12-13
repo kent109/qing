@@ -9,6 +9,15 @@
     android:paddingStart="16dp"
     android:paddingEnd="8dp">
 
+    <ImageView
+        android:id="@+id/ivSettingIcon"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_setting_icon"
+        android:padding="6dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
