@@ -7,7 +7,7 @@ description: 将一句话需求扩展为可机械校验的需求文档。用于 
 
 ## 何时使用
 
-- planner 收到新的功能需求，需要生成 `deliverables/features/FEAT-YYYYMMDD-NNNN-*.md`。
+- planner 收到新的功能需求，需要生成 `deliverables/features/FEAT-YYYYMMDD-NN-*.md`。
 - 已有需求文档被 `validate_doc.py` 打回，需要按失败原因修订。
 - 需求从 bugfix 升级为 feature，需要重新走完整规划。
 

@@ -9,7 +9,17 @@
             "git log",
             "git diff",
             "git show",
-            "git branch"
+            "git branch",
+            "git rev-parse",
+            "git remote",
+            "Get-ChildItem",
+            "Get-Content",
+            "Get-Item",
+            "Get-Date",
+            "Get-Location",
+            "Get-Process",
+            "Test-Path",
+            "Select-String"
         ]
     },
     "filesystem": {

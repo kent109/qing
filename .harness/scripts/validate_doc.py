@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # ---------------------------------------------------------------------------
 DEFAULT_RULES = {
     "feature": {
-        "namingPattern": r"^FEAT-\d{8}-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$",
+        "namingPattern": r"^FEAT-\d{8}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$",
         "requiredSections": [
             "背景与目标",
             "范围",
@@ -54,7 +54,7 @@ DEFAULT_RULES = {
         "acceptance": {"minCount": 1},
     },
     "bugfix": {
-        "namingPattern": r"^BUG-\d{8}-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$",
+        "namingPattern": r"^BUG-\d{8}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$",
         "requiredSections": [
             "问题现象",
             "根因分析",
@@ -64,6 +64,9 @@ DEFAULT_RULES = {
         ],
         "acceptance": {"minCount": 1},
     },
+    # lite 轻量模板：文档首部含 "mode: lite" 标记行时生效（小任务快速通道）
+    "featureLite": ["目标", "范围", "验收标准"],
+    "bugfixLite": ["问题现象", "修复方案", "验收标准"],
     "vagueWords": [
         "应该",
         "大概",
@@ -214,11 +217,11 @@ def check_document(
     # 1. 命名规范
     if not re.match(type_rules["namingPattern"], path.name):
         blocks.append(
-            f"命名不符合规范: {path.name}（期望如 FEAT-20261203-0001-sales-report.md）"
+            f"命名不符合规范: {path.name}（期望如 FEAT-20261203-01-sales-report.md，NN 为两位序号）"
         )
 
     # 1.1 taskId 唯一性：同前缀+日期+序号的文档不允许重复（deliverables 与 _archive 均查）。
-    # NNNN 序号由 planner 按当日同前缀已有最大序号 +1 分配，此处做硬性冲突拦截。
+    # NN 序号由 planner 按当日同前缀已有最大序号 +1 分配（隔日从 01 重新计数），此处做硬性冲突拦截。
     if re.match(type_rules["namingPattern"], path.name):
         prefix = path.stem.split("-")[0]
         for search_dir in (ROOT / ".harness/deliverables", ROOT / ".harness/_archive"):
@@ -228,15 +231,27 @@ def check_document(
                 if existing.name == path.name and existing.resolve() != path.resolve():
                     blocks.append(
                         f"taskId 冲突: {path.name} 已存在于 {existing.parent}，"
-                        f"NNNN 序号应取当日同前缀（{prefix}-）已有最大序号 +1"
+                        f"NN 序号应取当日同前缀（{prefix}-）已有最大序号 +1"
                     )
                     break
 
     sections = parse_sections(text)
     normalized = {normalize_heading(k): v for k, v in sections.items()}
 
-    # 2. 必填章节
-    for req in type_rules["requiredSections"]:
+    # 2. 必填章节（lite 模式按轻量清单校验，标记行只认文档前 12 行）
+    lite = bool(
+        re.search(
+            r"^mode:\s*lite\s*$", "\n".join(text.splitlines()[:12]), re.M
+        )
+    )
+    required = (
+        rules.get(f"{doc_type}Lite", type_rules["requiredSections"])
+        if lite
+        else type_rules["requiredSections"]
+    )
+    if lite:
+        pass  # lite 状态提示由 main() 以 INFO 级别输出，不作为 warn（strict 不应因标记行本身失败）
+    for req in required:
         if not any(req in k for k in normalized):
             blocks.append(f"缺失必填章节: {req}")
 
@@ -344,6 +359,9 @@ def main() -> int:
             total_blocks += 1
             continue
         doc_type = args.type or infer_type(path)
+        head = path.read_text(encoding="utf-8", errors="replace").splitlines()[:12]
+        if any(re.match(r"^mode:\s*lite\s*$", ln) for ln in head):
+            print(f"  [{INFO}] lite 模式：必填章节按轻量清单校验")
         blocks, warns = check_document(path, doc_type, rules)
         print(f"\n[{INFO}] 校验 {path}  (type={doc_type})")
         for b in blocks:

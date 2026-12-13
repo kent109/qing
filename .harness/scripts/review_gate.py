@@ -31,6 +31,22 @@ SESSIONS = ROOT / ".harness/sessions"
 MECHANICAL = SESSIONS / "review-mechanical.json"
 SEMANTIC = SESSIONS / "review-semantic.json"
 FAILURE = SESSIONS / "pending_review_failure.md"
+DELIVERABLES = ROOT / ".harness/deliverables"
+
+import re
+
+
+def is_lite_task() -> bool:
+    """任务文档前 12 行含 "mode: lite" 标记行即为轻量任务（跳过独立语义审查）。"""
+    task_id = load_sentinel().get("taskId") or ""
+    if not task_id:
+        return False
+    for sub in ("features", "bugfixes"):
+        p = DELIVERABLES / sub / f"{task_id}.md"
+        if p.exists():
+            head = p.read_text(encoding="utf-8", errors="replace").splitlines()[:12]
+            return any(re.match(r"^mode:\s*lite\s*$", ln) for ln in head)
+    return False
 
 
 def now_iso() -> str:
@@ -314,11 +330,14 @@ def finalize_phase() -> int:
         if MECHANICAL.exists()
         else {"verdict": "fail", "findings": []}
     )
-    semantic = (
-        json.loads(SEMANTIC.read_text(encoding="utf-8"))
-        if SEMANTIC.exists()
-        else {"verdict": "fail", "findings": []}
-    )
+    lite = is_lite_task()
+    if SEMANTIC.exists():
+        semantic = json.loads(SEMANTIC.read_text(encoding="utf-8"))
+    elif lite:
+        # lite 通道：不派发 reviewer，机械检查通过即视为审查通过
+        semantic = {"verdict": "pass", "findings": [], "skipped": "lite"}
+    else:
+        semantic = {"verdict": "fail", "findings": []}
 
     all_findings = mechanical.get("findings", []) + semantic.get("findings", [])
     overall = (
@@ -333,6 +352,7 @@ def finalize_phase() -> int:
         "overall": overall,
         "mechanicalVerdict": mechanical.get("verdict"),
         "semanticVerdict": semantic.get("verdict"),
+        "lite": lite,
         "findings": all_findings,
         "finishedAt": now_iso(),
     }

@@ -35,6 +35,8 @@ gradle :app:assembleRelease
 - opencode 主流程模型固定 GLM-4.7-flash：LongCat 在长上下文下会把 tool call 退化成纯文本输出（教训见 `specs/LESSONS.md` opencode-first-run 节）；出现退化回合不要在原会话"继续"，开新会话重发。
 - 需要用户决策时用**纯文本提问**，禁用 question 交互工具（跨版本答案事件丢失且无超时兜底）。
 - 派发子 Agent 一律前台等待（task-gate 插件已强制 `background=false`）；判读文件/门禁状态以脚本退出码为准，不凭肉眼比对文件内容。
+- 向 opencode 发续跑/恢复指令时，**必须列全剩余阶段的完整清单**（尤其 `deliver.py --preview` 与人工测试 + `manual_gate.py` 登记）：模型按指令字面执行，指令漏写的阶段不会自动补做；finalize 的 REQUIRED_GATES 会硬拦未登记的 manualGate，但 preview 提示是提示词级，漏写就没有。
+- opencode 报 `Portable shell scanner cannot analyze command: invalid-structure` 时，说明命令含扫描器无法静态解析的结构（数组、嵌套引号、复合管道），**该形式永远不会被执行**：改用最简形式（如 `python .harness/scripts/xxx.py` 或单条无管道命令），同一形态最多重试 2 次，仍失败换用 harness 脚本或向用户上报，禁止无限重试。
 
 ## .harness 目录说明
 
@@ -73,7 +75,7 @@ gradle :app:assembleRelease
 │   ├── current_state.md      人读的轻量导航（post_task 和 finalize_task 重写）
 │   ├── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
 │   └── lessons_draft.md      教训草稿（人工测试通过后主 Agent 提炼，finalize 归档并累积到 specs/LESSONS.md）
-├── deliverables/      在途任务产出物（features/、bugfixes/），命名 FEAT|BUG-YYYYMMDD-NNNN-<slug>.md
+├── deliverables/      在途任务产出物（features/、bugfixes/），命名 FEAT|BUG-YYYYMMDD-NN-<slug>.md
 ├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json + lessons.md），保留策略见 configs/archive.json
 ├── logs/              运行时日志，不入库
 └── build-artifacts/   构建产物（JAR/APK/dist），不入库，由 build_debug 产出、deploy_gate 消费
@@ -94,11 +96,11 @@ gradle :app:assembleRelease
 
 ### 各阶段必读与必做
 
-**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；需要外部参考时按 `configs/knowledge_sources.json` 已配置的知识检索 MCP 工具检索（清单没有合适来源时 webfetch 兜底）；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NNNN-<slug>.md`；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**；**planGate=approved 后必须暂停**：向用户展示文档要点（目标/范围/验收标准），等待用户显式确认后才能派发 coder，不允许自动进入编码阶段。
+**规划**：读 `agents/planner.md`；功能需求加载 `skills/requirement-writing/`，bugfix 加载 `skills/bug-analysis/`；**规划前读 `specs/LESSONS.md`（历史教训）并用 Grep/Glob 检索 `.harness/_archive/` 中的历史归档**（需求文档、根因分析、门禁记录），优先复用已验证的方案与验收标准写法；需要外部参考时按 `configs/knowledge_sources.json` 已配置的知识检索 MCP 工具检索（清单没有合适来源时 webfetch 兜底）；小任务（≤3 个源文件、无接口/schema/构建配置/依赖变更）走 **lite 通道**：planner 按轻量模板输出（文档前 12 行内 `mode: lite` 标记行），validate_doc 自动缩减必填章节；产出写入 `deliverables/{features|bugfixes}/FEAT|BUG-YYYYMMDD-NN-<slug>.md`（NN 两位序号，取当日同前缀最大序号 +1，隔日从 01 重新计数）；运行 `scripts/plan_gate.py --doc-path <doc>`（内部执行 `validate_doc.py --strict`），由脚本按退出码将 `planGate` 转为 `approved`/`failed`，**不允许手动编辑 sentinel 改变 planGate**；**planGate=approved 后必须暂停**：向用户展示文档要点（目标/范围/验收标准，lite 任务注明"跳过独立 reviewer"），等待用户显式确认后才能派发 coder，不允许自动进入编码阶段。
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 
-**审查**：先跑 `scripts/review_gate.py --phase mechanical`，通过后由 `reviewer` 做语义审查；`reviewGate == failed` 时读 `sessions/pending_review_failure.md`，由 `coder` 修复后重跑，循环上限由 `gate-fix-loop` 控制。
+**审查**：先跑 `scripts/review_gate.py --phase mechanical`，通过后由 `reviewer` 做语义审查；`reviewGate == failed` 时读 `sessions/pending_review_failure.md`，由 `coder` 修复后重跑，循环上限由 `gate-fix-loop` 控制。**mechanical 通过后可与测试阶段并行**：在同一条消息里同时派发 `reviewer` 与 `verifier`（task-gate 已放行该并发对，其余组合仍禁止），两者都 passed 才进入打包。**lite 任务跳过独立 reviewer**：任务文档带 `mode: lite` 时，mechanical 通过后直接跑 `review_gate.py --phase finalize`（脚本自动识别 lite，无需 review-semantic.json），reviewGate 即 passed。
 
 **测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
 

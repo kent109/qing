@@ -26,6 +26,14 @@ const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
 let activeSubagent: { agent: string; startedAt: number } | null = null;
 const SUBAGENT_STALE_MS = 30 * 60 * 1000;
 
+// 允许并发的子代理对：reviewGate 与 testGate 是相互独立的门禁
+// （审查看代码质量，测试看退出码），mechanical 通过后可同时派发，两者都绿才进打包。
+// 其余任何组合仍然禁止（防止两个 agent 并行编辑同一文件）。
+const CONCURRENT_PAIRS: Record<string, Set<string>> = {
+    reviewer: new Set(["verifier"]),
+    verifier: new Set(["reviewer"]),
+};
+
 async function TaskGate() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
@@ -40,6 +48,18 @@ async function TaskGate() {
                 }
                 const agentName = String(output.args?.agent ?? output.args?.subagent_type ?? "unknown");
 
+                // 并发拦截：仅放行 reviewer↔verifier 独立门禁对，其余一律拒绝
+                if (
+                    activeSubagent &&
+                    now - activeSubagent.startedAt < SUBAGENT_STALE_MS &&
+                    !CONCURRENT_PAIRS[activeSubagent.agent]?.has(agentName)
+                ) {
+                    throw new Error(
+                        `task-gate: 已有子代理（${activeSubagent.agent}）在运行，禁止并发派发。` +
+                        "请等待其完成并基于其结果行动；如怀疑上次派发被中断遗留孤儿会话，" +
+                        "先用门禁脚本退出码核实状态，再重新派发。"
+                    );
+                }
                 // 硬拦截：派发 coder 前必须 planGate == approved
                 if (agentName === "coder") {
                     let planGate = "";
