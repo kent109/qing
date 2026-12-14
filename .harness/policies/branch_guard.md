@@ -12,7 +12,7 @@
 | production | `main`, `master` | **否** |
 | preview | `staging`, `preview/*` | **否** |
 | archive | `release`, `release/*`, `archive/*` | **否** |
-| integration | `develop` | 仅允许普通提交，禁止 force-push |
+| integration | `develop` | 允许普通推送（forceOnlyRoles），禁止 force-push |
 | feature | `feat/*`, `fix/*`, `chore/*` | 允许 |
 
 ## 操作决策表
@@ -20,11 +20,10 @@
 | 操作 | 受保护分支 | 决策 |
 |---|---|---|
 | `git push` / `git push --force` | production, preview, archive | **拒绝** |
-| `git push --force` | integration | **拒绝** |
+| `git push --force` | integration（develop） | **拒绝** |
 | `git reset --hard` 后推送 | 任何受保护分支 | **拒绝** |
 | 删除分支 (`git branch -D` / `git push --delete`) | production, archive | **拒绝** |
-| 普通提交 | integration | 允许，记录审计事件 |
-| 普通提交 / 推送 | feature | 允许，记录审计事件 |
+| 普通提交 / 推送 | feature、integration、其余非保护分支 | 允许，记录审计事件 |
 
 ## ask 级人工批准（哈希白名单）
 

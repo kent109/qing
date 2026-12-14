@@ -22,6 +22,9 @@
         "fix/*",
         "chore/*"
     ],
+    "forceOnlyRoles": [
+        "integration"
+    ],
     "deny": {
         "push": [
             "production",

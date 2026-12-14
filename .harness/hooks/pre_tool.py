@@ -378,9 +378,11 @@ def check_git_operation(tokens: list[str], guard: dict) -> tuple[str, str] | Non
             return ("deny", f"git push --force 到受保护分支 {target_ref} (role={role})")
         if role and role in deny_cfg.get("push", []):
             return ("deny", f"git push 到受保护分支 {target_ref} (role={role})")
-        if role:
+        # forceOnlyRoles：仅禁 force-push 的角色（如 integration），普通推送直接放行不 ask
+        force_only = set(guard.get("forceOnlyRoles", []))
+        if role and role not in force_only:
             return ("ask", f"git push 到受保护分支 {target_ref}，需人工确认")
-        return ("allow", "git push 到非保护分支")
+        return ("allow", "git push 到非保护分支" if not role else f"git push 到 {target_ref} (role={role}, 仅禁 force-push)")
 
     if sub == "reset" and "--hard" in args:
         return ("ask", "git reset --hard 可能丢失未提交变更，需人工确认")

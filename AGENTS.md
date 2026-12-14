@@ -37,6 +37,7 @@ gradle :app:assembleRelease
 - 派发子 Agent 一律前台等待（task-gate 插件已强制 `background=false`）；判读文件/门禁状态以脚本退出码为准，不凭肉眼比对文件内容。
 - 向 opencode 发续跑/恢复指令时，**必须列全剩余阶段的完整清单**（尤其 `deliver.py --preview` 与人工测试 + `manual_gate.py` 登记）：模型按指令字面执行，指令漏写的阶段不会自动补做；finalize 的 REQUIRED_GATES 会硬拦未登记的 manualGate，但 preview 提示是提示词级，漏写就没有。
 - opencode 报 `Portable shell scanner cannot analyze command: invalid-structure` 时，说明命令含扫描器无法静态解析的结构（数组、嵌套引号、复合管道），**该形式永远不会被执行**：改用最简形式（如 `python .harness/scripts/xxx.py` 或单条无管道命令），同一形态最多重试 2 次，仍失败换用 harness 脚本或向用户上报，禁止无限重试。
+- 多 worktree 并行开发时，第二个及以后的实例设 `HARNESS_PORT_OFFSET`（如 1000）：service 部署端口 = deploy_targets.json 的 `port` + 偏移。共享同一 PostgreSQL 与 8080 的外部集成需自行错开；前端 Vite proxy 仍指向 8080，并行时需按偏移调整其目标。
 
 ## .harness 目录说明
 

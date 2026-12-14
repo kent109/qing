@@ -119,6 +119,20 @@ def check_approval(sentinel: dict, env_cfg: dict) -> bool:
     return sentinel.get(key) is True
 
 
+def port_offset() -> int:
+    """多 worktree 并行开发时的端口偏移：HARNESS_PORT_OFFSET 环境变量（非负整数，默认 0）。"""
+    raw = os.environ.get("HARNESS_PORT_OFFSET", "").strip()
+    try:
+        return max(0, int(raw)) if raw else 0
+    except ValueError:
+        return 0
+
+
+def apply_port(args_list: list[str], port: int) -> list[str]:
+    """把 cmd / healthCheck 里的 {port} 占位符替换为生效端口。"""
+    return [a.replace("{port}", str(port)) for a in args_list]
+
+
 def _pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
@@ -195,6 +209,11 @@ def deploy_service(target: dict, cwd: Path) -> dict:
             }
 
     cmd = expand_glob_args(target["cmd"], cwd)
+    base_port = target.get("port")
+    off = port_offset()
+    eff_port = (base_port + off) if isinstance(base_port, int) else None
+    if eff_port:
+        cmd = apply_port(cmd, eff_port)
     log_fh = open(log_file, "a", encoding="utf-8")
     proc = subprocess.Popen(
         cmd,
@@ -206,6 +225,8 @@ def deploy_service(target: dict, cwd: Path) -> dict:
     pid_file.write_text(str(proc.pid))
 
     health = target.get("healthCheck")
+    if health and eff_port:
+        health = apply_port(health, eff_port)
     timeout = target.get("healthCheckTimeout", 60)
     if health:
         deadline = time.time() + timeout

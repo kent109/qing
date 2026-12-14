@@ -21,16 +21,18 @@
             ],
             "mode": "service",
             "cwd": "app/backend",
+            "port": 8080,
             "preCmd": [],
             "cmd": [
                 "java",
                 "-jar",
-                "target/*.jar"
+                "target/*.jar",
+                "--server.port={port}"
             ],
             "healthCheck": [
                 "curl",
                 "-f",
-                "http://localhost:8080/api/hello"
+                "http://localhost:{port}/api/hello"
             ],
             "healthCheckTimeout": 60,
             "pidFile": ".harness/sessions/backend.pid",
@@ -47,18 +49,21 @@
             ],
             "mode": "service",
             "cwd": "app/frontend",
+            "port": 5173,
             "preCmd": [
                 "pnpm",
                 "install"
             ],
             "cmd": [
                 "pnpm",
-                "dev"
+                "dev",
+                "--port",
+                "{port}"
             ],
             "healthCheck": [
                 "curl",
                 "-f",
-                "http://localhost:5173"
+                "http://localhost:{port}"
             ],
             "healthCheckTimeout": 60,
             "pidFile": ".harness/sessions/frontend.pid",
