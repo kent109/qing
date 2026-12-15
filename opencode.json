@@ -137,6 +137,26 @@
             "effect": "allow"
         },
         {
+            "action": "edit",
+            "resource": ".harness/sessions/**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness\\sessions\\**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness/sessions/sentinel-state.json",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness\\sessions\\sentinel-state.json",
+            "effect": "deny"
+        },
+        {
             "action": "shell",
             "resource": "*",
             "effect": "allow"
