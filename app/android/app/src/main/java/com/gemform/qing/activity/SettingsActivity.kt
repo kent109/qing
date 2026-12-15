@@ -129,6 +129,20 @@ class SettingsActivity : BaseActivity() {
         )
         playItems.add(
             SettingItem(
+                key = "ai_integration",
+                title = getString(R.string.ai_integration),
+                hasChevron = true,
+                isFirst = false,
+                isLast = false,
+                iconRes = R.drawable.ic_ai_setting,
+                iconBgColor = R.drawable.bg_setting_icon_8,
+                onClick = {
+                    startActivity(Intent(this, AiIntegrationActivity::class.java))
+                }
+            )
+        )
+        playItems.add(
+            SettingItem(
                 key = "clear_cache",
                 title = getString(R.string.clear_storage),
                 hasChevron = false,

@@ -425,4 +425,44 @@
 
     <string name="perm_desc_install_packages">Allows the app to request installing APK files from unknown sources, used only when updating the app from within.</string>
     <string name="perm_scene_install_packages">Installing updates downloaded from within the app</string>
+
+    <!-- AI integration -->
+    <string name="title_ai_integration">AI Integration</string>
+    <string name="title_ai_model_select">Select model</string>
+    <string name="ai_provider_label">AI provider</string>
+    <string name="ai_select_model">Select model</string>
+    <string name="ai_select_model_none">Not selected</string>
+    <string name="ai_api_key_label">API KEY</string>
+    <string name="ai_api_key_hint">Enter API KEY</string>
+    <string name="ai_api_key_saved">API KEY saved</string>
+    <string name="ai_key_saved">Saved</string>
+    <string name="ai_clear">Clear</string>
+    <string name="ai_key_saved_suffix">" (saved)"</string>
+    <string name="ai_save">Save</string>
+    <string name="ai_save_success">Saved</string>
+    <string name="ai_api_key_empty">Enter API KEY</string>
+    <string name="ai_test_connectivity">Test connectivity</string>
+    <string name="ai_testing">Testing...</string>
+    <string name="ai_test_ok">Model is normal</string>
+    <string name="ai_search_model_keyword">Enter model keyword</string>
+    <string name="ai_refresh">Re-query</string>
+    <string name="ai_custom_model_hint">Enter a model name</string>
+    <string name="ai_add">Add</string>
+    <string name="ai_custom_model_empty">Enter a model name</string>
+    <string name="ai_model_added">Model added</string>
+    <string name="ai_no_api_key">Save API KEY first</string>
+    <string name="ai_no_models">No available models</string>
+    <string name="ai_selected">Selected</string>
+    <string name="ai_integration">AI Integration</string>
+    <string name="ai_error_no_model_endpoint">This provider does not support model query</string>
+    <string name="ai_error_network">Network request failed: %1$s</string>
+    <string name="ai_error_http">HTTP error: %1$d</string>
+    <string name="ai_error_empty_response">Empty response</string>
+    <string name="ai_error_parse">Parse failed: %1$s</string>
+    <string name="ai_error_save_key_first">Please save API KEY and select a model first</string>
+    <string name="ai_available_models">Available models:</string>
+    <string name="ai_empty_models">No models available</string>
+    <string name="ai_delete_model_title">Delete model</string>
+    <string name="ai_delete_model_message">Delete model \"%1$s\"?</string>
+    <string name="ai_deleted">Deleted</string>
 </resources>
