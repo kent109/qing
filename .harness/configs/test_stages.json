@@ -53,9 +53,8 @@
             "name": "android",
             "cwd": "app/android",
             "defaultCmd": [
-                "./gradlew",
-                ":app:testDebugUnitTest",
-                "--no-daemon"
+                "gradle",
+                "app:compileDebugKotlin"
             ],
             "scopedCmd": null,
             "selectorMode": "none",
@@ -65,7 +64,8 @@
             ],
             "changeRoots": [
                 "app/src/**"
-            ]
+            ],
+            "note": "项目无单元测试，验证以 compileDebugKotlin（类型检查+KAPT）为准；Windows 用 gradle 而非 gradlew.bat（静默瞬退）。"
         }
     ]
 }

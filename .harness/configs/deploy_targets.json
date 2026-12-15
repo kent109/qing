@@ -80,10 +80,13 @@
             ],
             "mode": "oneshot",
             "cwd": "app/android",
+            "artifactGlob": [
+                "app/build/outputs/apk/debug/*.apk"
+            ],
             "cmd": [
                 "true"
             ],
-            "note": "本地 debug：APK 已由打包门禁产出，打包成功即部署成功。"
+            "note": "本地 debug：校验 APK 新鲜度（晚于源码最新修改）后归档到 .harness/build-artifacts。"
         }
     ]
 }

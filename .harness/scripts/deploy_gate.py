@@ -18,6 +18,7 @@ import fnmatch
 import glob as globmod
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -172,7 +173,65 @@ def stop_existing(pid_file: Path) -> None:
     pid_file.unlink(missing_ok=True)
 
 
+def newest_source_mtime(root_globs: list[str]) -> float:
+    """changeRoots 下最新源码修改时间——旧产物检测的基准。"""
+    newest = 0.0
+    for pattern in root_globs:
+        base = pattern.replace("**", "").rstrip("/\\") or "."
+        for p in (ROOT / base).rglob("*") if (ROOT / base).is_dir() else []:
+            if p.is_file() and not any(
+                part in ("build", "target", "dist", ".gradle", "node_modules")
+                for part in p.parts
+            ):
+                try:
+                    newest = max(newest, p.stat().st_mtime)
+                except OSError:
+                    pass
+    return newest
+
+
 def deploy_oneshot(target: dict, cwd: Path) -> dict:
+    # 产物新鲜度校验：配置了 artifactGlob 的目标（如 android APK），
+    # 产物必须存在且晚于 changeRoots 下任何源码修改，否则拒绝部署。
+    # 没有 "部署" 动作的目标（cmd=["true"]）也必须过这道校验——
+    # "打包成功即部署成功" 的前提是产物真的是新的。
+    artifact_globs = target.get("artifactGlob", [])
+    if artifact_globs:
+        found: list[Path] = []
+        for pat in artifact_globs:
+            found.extend(p for p in cwd.glob(pat) if p.is_file())
+        if not found:
+            return {
+                "name": target["name"],
+                "status": "failed",
+                "exitCode": 1,
+                "error": f"未找到部署产物: {artifact_globs}（打包门禁未产出或未运行）",
+            }
+        src_mtime = newest_source_mtime(target.get("changeRoots", []))
+        artifact = max(found, key=lambda p: p.stat().st_mtime)
+        if src_mtime and artifact.stat().st_mtime < src_mtime:
+            return {
+                "name": target["name"],
+                "status": "failed",
+                "exitCode": 1,
+                "error": (
+                    f"产物 {artifact.name} 早于最新源码修改，拒绝部署旧包。"
+                    f"请重跑打包门禁（post_task.py / build_debug.py）。"
+                ),
+            }
+        # 物理动作：产物归档到 artifactRoot/<stack>/，与 build_debug 统一归档结构
+        artifact_root = ROOT / ".harness/build-artifacts" / target["name"]
+        artifact_root.mkdir(parents=True, exist_ok=True)
+        dest = artifact_root / artifact.name
+        shutil.copy2(artifact, dest)
+        return {
+            "name": target["name"],
+            "status": "passed",
+            "exitCode": 0,
+            "note": target.get("note", ""),
+            "artifact": str(dest.relative_to(ROOT)),
+        }
+
     cmd = expand_glob_args(target["cmd"], cwd)
     r = run(cmd, cwd)
     if r.returncode != 0:

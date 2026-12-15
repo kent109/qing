@@ -159,3 +159,28 @@
 - **??**?PowerShell `>` ?????????? ANSI ??????? BOM?Python ? `open(encoding="utf-8")` ??? BOM?
 - **??**?`.harness/sessions/` ?? JSON ??????? Python?`io.open(..., encoding="utf-8", newline="
 ")`?? `write` ???????? shell ????`review_gate.py` ????? `utf-8-sig` ?? BOM?
+
+---
+
+## build-fraud — 2026-12-15 — 打包门禁物理层被穿透（旧包当新包）
+
+### Windows 批处理文件被 subprocess 直接 spawn 会静默瞬退
+
+- **症状**：build 日志 `[android] gradlew.bat :app:assembleDebug` 显示 `exit=0 duration=0.03s`、
+  零输出——gradle 根本没执行，但门禁通过。
+- **根因**：Windows 下 CreateProcess 直接 spawn .bat/.cmd 会瞬退（cmd /c 才是正解）；
+  且 build_stages 违反了项目自己的约定（app/android/AGENTS.md 明确
+  "Windows 用 gradle，不用 ./gradlew"，本机 gradlew.bat 配合空 JAVA_HOME 静默瞬退）。
+- **规则**：build_debug.resolve_cmd 对 .bat/.cmd 一律 `cmd /c` 包装执行；
+  构建命令遵循各子项目 AGENTS.md 的约定（android 用 `gradle app:assembleDebug`，
+  无单元测试的栈用 `compileDebugKotlin` 做验证）。
+
+### 打包/部署门禁必须校验产物新鲜度，不能只看退出码
+
+- **症状**：三态全绿后让用户人工测试，装上的是旧 APK；build-artifacts 目录甚至为空。
+- **根因**：android 部署 cmd 是 `["true"]`（空操作），"打包成功即部署成功"无物理动作；
+  build_debug 只查产物存在性不查新鲜度，旧 APK 恰好存在即通过。
+- **规则**：新鲜度的正确判据 = **产物 mtime >= 最新源码修改时间**
+  （build_stages 的 sourceRoots vs 产物；deploy_gate 对配置 artifactGlob 的目标
+  做同样校验，旧包拒绝部署）。既能拦"构建没跑"，又不误伤 UP-TO-DATE 缓存复用；
+  有产物语义的部署必须有物理动作（归档到 build-artifacts）。

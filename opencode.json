@@ -18,7 +18,17 @@
         },
         {
             "action": "read",
+            "resource": "**\\.env",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
             "resource": "**/local.properties",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**\\local.properties",
             "effect": "deny"
         },
         {
@@ -28,12 +38,27 @@
         },
         {
             "action": "read",
+            "resource": "**\\keystore.properties",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
             "resource": "**/*.pem",
             "effect": "deny"
         },
         {
             "action": "read",
+            "resource": "**\\*.pem",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
             "resource": "**/*.key",
+            "effect": "deny"
+        },
+        {
+            "action": "read",
+            "resource": "**\\*.key",
             "effect": "deny"
         },
         {
@@ -48,7 +73,17 @@
         },
         {
             "action": "edit",
+            "resource": ".harness\\specs\\**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
             "resource": ".harness/policies/**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness\\policies\\**",
             "effect": "deny"
         },
         {
@@ -58,7 +93,17 @@
         },
         {
             "action": "edit",
+            "resource": ".harness\\sandbox\\**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
             "resource": ".harness/sessions/sentinel-state.json",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
+            "resource": ".harness\\sessions\\sentinel-state.json",
             "effect": "deny"
         },
         {
@@ -68,12 +113,27 @@
         },
         {
             "action": "edit",
+            "resource": "deploy\\**",
+            "effect": "deny"
+        },
+        {
+            "action": "edit",
             "resource": ".harness/deliverables/**",
             "effect": "allow"
         },
         {
             "action": "edit",
+            "resource": ".harness\\deliverables\\**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
             "resource": "app/**",
+            "effect": "allow"
+        },
+        {
+            "action": "edit",
+            "resource": "app\\**",
             "effect": "allow"
         },
         {
@@ -262,7 +322,17 @@
                 },
                 {
                     "action": "edit",
+                    "resource": "app\\**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
                     "resource": ".harness/deliverables/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness\\deliverables\\**",
                     "effect": "allow"
                 },
                 {
@@ -313,7 +383,17 @@
                 },
                 {
                     "action": "edit",
+                    "resource": ".harness\\specs\\**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
                     "resource": ".harness/policies/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness\\policies\\**",
                     "effect": "deny"
                 },
                 {
@@ -323,7 +403,17 @@
                 },
                 {
                     "action": "edit",
+                    "resource": "deploy\\**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
                     "resource": "app/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "app\\**",
                     "effect": "allow"
                 }
             ],
@@ -356,6 +446,11 @@
                     "action": "edit",
                     "resource": ".harness/sessions/**",
                     "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness\\sessions\\**",
+                    "effect": "allow"
                 }
             ],
             "prompt": "读取 .harness/agents/reviewer.md 并严格按其全部契约执行（与测试的界限、工作原则、P0/P1/P2 分级、外部内容纪律、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
@@ -386,6 +481,11 @@
                 {
                     "action": "edit",
                     "resource": ".harness/sessions/**",
+                    "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": ".harness\\sessions\\**",
                     "effect": "allow"
                 }
             ],

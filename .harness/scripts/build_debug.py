@@ -13,7 +13,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
+import sys
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -32,15 +33,19 @@ def now_iso() -> str:
 def resolve_cmd(cmd: list[str], cwd: Path) -> list[str]:
     """Windows 适配：./gradlew 替换为 gradlew.bat；PATH 上的命令
     （如 mvn 实为 mvn.cmd 批处理）经 which 解析为带扩展名的完整路径，
-    否则 CreateProcess 直接 spawn 会报 WinError 2。"""
+    否则 CreateProcess 直接 spawn 会报 WinError 2。
+    批处理文件（.bat/.cmd）必须经 cmd.exe /c 包装执行——直接 spawn
+    会静默瞬退（exit=0、零输出、30ms），打包根本没发生。"""
     if sys.platform == "win32" and cmd and cmd[0] == "./gradlew":
         bat = cwd / "gradlew.bat"
         if bat.exists():
-            return [str(bat)] + cmd[1:]
+            return ["cmd", "/c", str(bat)] + cmd[1:]
     if sys.platform == "win32" and cmd:
         which = shutil.which(cmd[0])
         if which:
-            return [which] + cmd[1:]
+            cmd = [which] + cmd[1:]
+    if sys.platform == "win32" and cmd and cmd[0].lower().endswith((".bat", ".cmd")):
+        return ["cmd", "/c"] + cmd
     return cmd
 
 
@@ -57,6 +62,53 @@ def collect_artifacts(cwd: Path, patterns: list[str]) -> list[str]:
                 except ValueError:
                     found.append(str(p))
     return sorted(set(found))
+
+
+def newest_source_mtime(root_globs: list[str]) -> float:
+    """stage sourceRoots 下最新源码修改时间（排除构建产物目录）。
+    产物新鲜度的正确判据：产物 mtime >= 最新源码 mtime。
+    既拦"旧包当新包"（源码已改、构建没跑），又不误伤 gradle UP-TO-DATE
+    的合法缓存复用（源码没变、产物不重写）。"""
+    newest = 0.0
+    for pattern in root_globs:
+        base = ROOT / pattern.replace("**", "").rstrip("/\\") or ROOT
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if p.is_file() and not any(
+                part in ("build", "target", "dist", ".gradle", "node_modules")
+                for part in p.parts
+            ):
+                try:
+                    newest = max(newest, p.stat().st_mtime)
+                except OSError:
+                    pass
+    return newest
+
+
+def archive_artifacts(stage: dict, artifacts: list[str]) -> list[str]:
+    """将构建产物复制到 artifactRoot（统一交付归档）。
+    目录结构：<stack>/<相对 stage cwd 的路径>，保留内部层次
+    （如 frontend/dist/assets/*.js → build-artifacts/frontend/assets/*.js），
+    dist 这类带相对引用的产物不能拍平。同名覆盖。返回归档相对路径列表。"""
+    cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    artifact_root = ROOT / cfg.get("artifactRoot", ".harness/build-artifacts")
+    artifact_root.mkdir(parents=True, exist_ok=True)
+    stack = stage.get("name", "unknown")
+    cwd_prefix = (stage.get("cwd", "").strip("/") + "/") or ""
+    archived: list[str] = []
+    for rel in artifacts:
+        src = ROOT / rel
+        if not src.is_file():
+            continue
+        rel_in_stack = rel.replace("\\", "/")
+        if cwd_prefix and rel_in_stack.startswith(cwd_prefix):
+            rel_in_stack = rel_in_stack[len(cwd_prefix):]
+        dest = artifact_root / stack / rel_in_stack
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        archived.append(str(dest.relative_to(ROOT)))
+    return archived
 
 
 def run_stage(stage: dict, log_fh) -> dict:
@@ -84,6 +136,7 @@ def run_stage(stage: dict, log_fh) -> dict:
         }
 
     started = time.monotonic()
+    started_wall = time.time()  # 产物新鲜度基准（墙钟，跨进程可比）
     try:
         r = subprocess.run(
             cmd,
@@ -139,6 +192,43 @@ def run_stage(stage: dict, log_fh) -> dict:
             "artifacts": [],
         }
 
+    # 产物新鲜度校验（正确判据 = 产物晚于最新源码修改）：
+    # 批处理瞬退、缓存假命中、跳过真实构建都会在这里被拦下。
+    if r.returncode == 0 and artifacts:
+        source_roots = stage.get("sourceRoots", [])
+        if source_roots:
+            src_mtime = newest_source_mtime(source_roots)
+            stale = [
+                a for a in artifacts
+                if src_mtime and (ROOT / a).stat().st_mtime < src_mtime
+            ]
+            stale_reason = f"产物早于最新源码修改（源 mtime={src_mtime:.0f}）"
+        else:
+            stale = [
+                a for a in artifacts
+                if (ROOT / a).stat().st_mtime < started_wall - 1
+            ]
+            stale_reason = "产物早于本次构建开始时间（未配置 sourceRoots，退回构建起点判据）"
+        if stale:
+            return {
+                "name": name,
+                "status": "failed",
+                "exitCode": 0,
+                "durationSec": duration,
+                "error": (
+                    f"{stale_reason}，疑似旧包/构建未实际执行: {stale}。"
+                    f"命令 {' '.join(cmd)} 疑似未真实运行（duration={duration}s）。"
+                ),
+                "stdoutTail": r.stdout[-1500:],
+                "stderrTail": r.stderr[-1500:],
+                "artifacts": [],
+            }
+
+    archived: list[str] = []
+    if r.returncode == 0 and artifacts:
+        archived = archive_artifacts(stage, artifacts)
+        log_fh.write(f"archived: {archived}\n")
+
     return {
         "name": name,
         "status": "passed" if r.returncode == 0 else "failed",
@@ -148,6 +238,7 @@ def run_stage(stage: dict, log_fh) -> dict:
         "stdoutTail": r.stdout[-1500:],
         "stderrTail": r.stderr[-1500:],
         "artifacts": artifacts,
+        "archived": archived,
     }
 
 

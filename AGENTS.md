@@ -107,7 +107,7 @@ gradle :app:assembleRelease
 
 **打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。编译错误由 `coder` 修复，环境类错误直接转人工。
 
-**人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。
+**人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。**--reject 后必须先回写需求文档**：把用户指出的问题修订进文档对应章节（验收标准/范围），重跑 `plan_gate.py` 使修订获得批准，再派 coder 修复——pending 文件是瞬态反馈，文档才是验收标准的唯一事实来源，不回写则门禁校验的仍是旧标准。会话中用户对需求的补充、修正、新约束，同样由 planner 回写文档后再继续流程。
 
 **归档与交付**：manualGate = approved 后、执行交付前，主 Agent 将本次任务教训提炼 1-3 条（症状→根因→规则，格式见 `specs/LESSONS.md`）写入 `.harness/sessions/lessons_draft.md`（可选但强烈推荐）；四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路（finalize 会把 lessons_draft.md 累积到 `specs/LESSONS.md` 并随任务归档）。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
 

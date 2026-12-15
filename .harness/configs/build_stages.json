@@ -14,6 +14,10 @@
                 "-DskipTests"
             ],
             "timeout": 300,
+            "sourceRoots": [
+                "app/backend/src",
+                "app/backend/pom.xml"
+            ],
             "artifacts": [
                 "target/*.jar"
             ],
@@ -28,6 +32,10 @@
                 "build"
             ],
             "timeout": 300,
+            "sourceRoots": [
+                "app/frontend/src",
+                "app/frontend/package.json"
+            ],
             "artifacts": [
                 "dist/**/*"
             ],
@@ -37,15 +45,20 @@
             "name": "android",
             "cwd": "app/android",
             "cmd": [
-                "./gradlew",
-                ":app:assembleDebug",
-                "--no-daemon"
+                "gradle",
+                "app:assembleDebug"
             ],
             "timeout": 600,
+            "sourceRoots": [
+                "app/android/app/src",
+                "app/android/app/build.gradle",
+                "app/android/build.gradle",
+                "app/android/gradle.properties"
+            ],
             "artifacts": [
                 "app/build/outputs/apk/debug/*.apk"
             ],
-            "hint": "检查 JDK 版本、Android SDK 路径、local.properties 中的 sdk.dir，以及 gradle 缓存是否损坏（可尝试 ./gradlew clean）。"
+            "hint": "检查 JDK 版本、Android SDK 路径（local.properties 的 sdk.dir）、gradle 缓存；Windows 用 gradle 而非 gradlew.bat（该批处理在本机静默瞬退）。"
         }
     ]
 }
