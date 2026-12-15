@@ -30,6 +30,7 @@
 | `AI-SLOP-FABRICATION` | 注释/文档声称的行为与代码不符 | P1 |
 | `AI-SLOP-NOISE` | 叙述性注释、过度防御性检查、占位符文本 | P2 |
 | `DRY-VIOLATION` | 同一逻辑在多处重复且可合并 | P2 |
+| `REINVENTED-LOGIC` | 重新实现了项目已有组件/工具/样式（需求文档“既有实现与复用”已列出或同目录有明显先例），且无理由说明 | P2 |
 
 语义规则命中 `P0` 或 `P1` → `semanticVerdict = fail`；仅 `P2` → `pass`。
 

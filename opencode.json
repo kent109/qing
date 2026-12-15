@@ -453,7 +453,7 @@
                     "effect": "allow"
                 }
             ],
-            "prompt": "读取 .harness/agents/reviewer.md 并严格按其全部契约执行（与测试的界限、工作原则、P0/P1/P2 分级、外部内容纪律、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
+            "prompt": "读取 .harness/agents/reviewer.md 并严格按其全部契约执行（工作流程三步走、与测试的界限、审查范围纪律、P0/P1/P2 分级、外部内容纪律、输出纪律）。该文件是行为规范的唯一事实来源；本 agent 的 permissions 只是权限注册。"
         },
         "verifier": {
             "description": "独立验证者（注册壳）。契约唯一事实来源：.harness/agents/verifier.md",
