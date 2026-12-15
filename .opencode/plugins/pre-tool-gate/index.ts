@@ -99,7 +99,8 @@ async function PreToolGate() {
             }
 
             // ── bash 命令准入 ────────────────────────────────────────────
-            if (input.tool !== "bash") return;
+            // opencode 新版把 bash 工具改名为 shell（2026-12-10 起），两个名字都接受
+            if (input.tool !== "bash" && input.tool !== "shell") return;
             const command = output.args?.command;
             if (!command) return;
 

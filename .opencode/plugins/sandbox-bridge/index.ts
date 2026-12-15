@@ -62,7 +62,8 @@ function resolvePython(): string {
 async function SandboxBridge() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
-            if (input.tool !== "bash") return;
+            // opencode 新版把 bash 工具改名为 shell（2026-12-10 起），两个名字都接受
+            if (input.tool !== "bash" && input.tool !== "shell") return;
 
             const command = output.args?.command;
             if (!command) return;
@@ -78,7 +79,7 @@ async function SandboxBridge() {
         },
 
         "tool.execute.after": async (input: ToolHookInput, _output: AfterOutput) => {
-            if (input.tool !== "bash") return;
+            if (input.tool !== "bash" && input.tool !== "shell") return;
 
             // 可选：根据沙箱输出的特定退出码或标记，在这里注入 AI 可见的消息
             // 例如：提示“此命令在沙箱中执行，宿主机未受影响”
