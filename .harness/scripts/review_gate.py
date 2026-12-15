@@ -290,6 +290,31 @@ def mechanical_phase() -> int:
         "verdict": "fail" if blocks else "pass",
         "finishedAt": now_iso(),
     }
+    # 预提取统一 diff（-U8 上下文），作为 reviewer 的唯一审查范围工件——
+    # reviewer 读这一个文件即可，不需要自己跑 git diff 或整文件浏览
+    try:
+        patch = subprocess.run(
+            ["git", "diff", "-U8", "HEAD"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60,
+        )
+        untracked = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=30,
+        )
+        parts = [patch.stdout or ""]
+        for uf in [l for l in (untracked.stdout or "").splitlines() if l.strip()]:
+            p = ROOT / uf
+            if p.is_file() and p.stat().st_size < 200_000:
+                content = p.read_text(encoding="utf-8", errors="replace")
+                parts.append(f"\n--- 新增文件（完整内容）: {uf} ---\n{content}\n")
+        (SESSIONS / "review-diff.patch").write_text(
+            "".join(parts), encoding="utf-8"
+        )
+        result["scopeArtifact"] = ".harness/sessions/review-diff.patch"
+    except Exception as e:  # noqa: BLE001 — patch 提取失败不阻断 mechanical
+        result["scopeArtifactError"] = str(e)
     SESSIONS.mkdir(parents=True, exist_ok=True)
     MECHANICAL.write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"

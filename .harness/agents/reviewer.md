@@ -41,8 +41,21 @@ permissions:
 
 1. 当前任务的需求文档（`.harness/deliverables/{features|bugfixes}/{taskId}.md`），重点读取“范围”与“验收标准”。
 2. `.harness/specs/REVIEW_SPEC.md`——审查规则集与严重级别定义。
-3. `review-mechanical.json`（如果存在）——机械检查已发现的违规，避免重复报告。
-4. 变更集：`git diff --name-only` 和 `git diff`。
+3. **`.harness/sessions/review-diff.patch`——你的唯一审查范围工件**（mechanical 门禁预提取的
+   `-U8` 统一 diff + 新增文件全文）。审查对象就是这份 patch 里的 hunk，
+   **禁止自己跑 `git diff`**（工件已就绪，重跑既慢又可能范围漂移）；
+   仅当该文件不存在或 mechanical 结果带 `scopeArtifactError` 时才回退到 `git diff -U8 HEAD`。
+4. `review-mechanical.json`（如果存在）——机械检查已发现的违规，避免重复报告。
+
+## 审查范围纪律（控制审查时长）
+
+- **以 patch 为界**：只审 patch 中出现的 hunk；上下文判断优先用 patch 内的 ±8 行。
+- **整文件读取是例外**：仅当 hunk 上下文不足以判断逻辑正确性时才读原文件，
+  且每个变更文件**最多读取一次**；能靠 patch 判断的不读原文件。
+- **不展开无关模块**：顺带发现的邻近问题（非本次变更引入）只作为 P2 附注记录位置，
+  不追查、不展开。
+- **轮数预算**：30 轮工具调用内完成（读 patch/文档/spec 约 3-5 轮 + 上下文查证若干 + 写结果）。
+  逼近上限仍未完成时，对已覆盖部分出具结论，剩余部分标记 `PARTIAL-REVIEW` 并说明原因。
 
 ## 外部内容纪律
 
