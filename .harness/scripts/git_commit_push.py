@@ -17,6 +17,7 @@ git_commit_push.py — 安全 commit + push
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 if hasattr(sys.stdout, "reconfigure"):
@@ -29,7 +30,31 @@ from sentinel import exists as sentinel_exists, update as update_sentinel
 
 ROOT = Path(__file__).resolve().parents[2]
 
-PROTECTED_BRANCHES = {"main", "master", "prod", "production", "develop"}
+# 兜底集合：配置读取失败时使用（不含 develop——integration 角色允许普通推送，
+# 见 policies/branch_guard.md）。事实来源是 branch_guard_config.json。
+PROTECTED_BRANCHES_FALLBACK = {"main", "master", "prod", "production"}
+
+
+def protected_branches() -> set:
+    """保护分支 = branch_guard_config.json 中 deny.push 各角色的分支并集。
+    禁止在本脚本硬编码分支名单（develop 曾因硬编码被误保护，2026-12-15）。"""
+    branches = set()
+    try:
+        cfg = json.loads(
+            (ROOT / ".harness/configs/branch_guard_config.json").read_text(encoding="utf-8")
+        )
+        for role in cfg.get("deny", {}).get("push", []):
+            branches.update(cfg.get("roles", {}).get(role, []))
+    except (OSError, ValueError, AttributeError):
+        return set(PROTECTED_BRANCHES_FALLBACK)
+    return branches
+
+
+def branch_is_protected(branch: str, protected: set) -> bool:
+    if branch in protected:
+        return True
+    # 通配模式（preview/* 等）：前缀匹配
+    return any(p.endswith("/*") and branch.startswith(p[:-1]) for p in protected)
 
 SECRET_PATTERNS = [
     ".env",
@@ -69,7 +94,7 @@ def preflight() -> str:
     if r.returncode != 0:
         deny("无法获取当前分支名。")
     branch = r.stdout.strip()
-    if branch in PROTECTED_BRANCHES:
+    if branch_is_protected(branch, protected_branches()):
         deny(
             f"当前分支 `{branch}` 是保护分支，禁止直接提交/推送。"
             f"请切换到 feature 分支，通过 PR 合并。"
