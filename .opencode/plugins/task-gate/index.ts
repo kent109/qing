@@ -89,7 +89,8 @@ async function TaskGate() {
                 return;
             }
 
-            if (input.tool !== "bash") return;
+            // opencode 新版把 bash 工具改名为 shell（2026-12-10 起），两个名字都接受
+            if (input.tool !== "bash" && input.tool !== "shell") return;
             let cmd = output.args?.command ?? "";
             if (!/post_task\.py/.test(cmd)) return;
 

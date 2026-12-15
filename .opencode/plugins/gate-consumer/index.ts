@@ -19,7 +19,8 @@ const GATED_SCRIPTS = [
 async function GateConsumer() {
     return {
         "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
-            if (input.tool !== "bash") return;
+            // opencode 新版把 bash 工具改名为 shell（2026-12-10 起），两个名字都接受
+            if (input.tool !== "bash" && input.tool !== "shell") return;
             const cmd = output.args?.command ?? "";
 
             const gated = GATED_SCRIPTS.find((g) => g.pattern.test(cmd));
