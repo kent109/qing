@@ -322,6 +322,11 @@
                     "action": "edit",
                     "resource": "app\\**",
                     "effect": "deny"
+                },
+                {
+                    "action": "execute",
+                    "resource": "*",
+                    "effect": "deny"
                 }
             ]
         },
