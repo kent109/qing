@@ -111,7 +111,16 @@ def main() -> int:
         # 任务预算起点：计划批准即任务开工（gate-fix-loop 据此检查时长预算）
         b = s.get("budget") or {"riskEvents": 0}
         b.setdefault("startedAt", now_iso())
-        s.update(planGate="approved", approvedAt=now_iso(), budget=b)
+        # 新任务进入在途态：上一任务的 status="completed" 必须在此重置，
+        # 否则 state-injector 按 ADAPTER_SPEC "completed → 静默" 不注入状态，
+        # 且所有"在途"判定（pre-tool-gate fail-closed 等）读到陈旧值
+        s.update(
+            planGate="approved",
+            approvedAt=now_iso(),
+            status="in_progress",
+            completedAt=None,
+            budget=b,
+        )
         return s
 
     state = update_sentinel(_approve)
