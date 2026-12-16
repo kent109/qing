@@ -16,8 +16,13 @@
 | `EMPTY-CATCH` | 已变更文件中存在空 `catch` / `except` 块（含"只删除 catch 体"形成的空块） | P0 | 新文件内容扫描 |
 | `EVAL-EXEC` | 新增 `eval(` / `exec(` | P0 | 行匹配 |
 | `ANY-CAST`（TypeScript） | 新增 `as any` | P1 | 行匹配 |
+| `CONCURRENCY-EXECUTORS`（java/kt） | 新增 `Executors.newXxx` 创建线程池 | P1 | 行匹配（仅对应后缀的新增行） |
+| `CONCURRENCY-BARE-THREAD`（java/kt） | 新增裸 `new Thread(...)` / `Thread(...)` | P1 | 行匹配（仅对应后缀的新增行） |
+| `CONCURRENCY-GLOBAL-SCOPE`（kt） | 新增 `GlobalScope` 引用 | P1 | 行匹配 |
 
 机械规则命中 `P0` 或 `P1` → `mechanicalVerdict = fail`；仅 `P2` → `pass`（记录不阻断）。
+mechanical 结果包含 `relevantSpecs` 字段：按变更文件推断的栈规范清单（`specs/code/*.md`），
+reviewer 应读取对应栈规范作为语义审查依据。
 
 ## 语义规则（`reviewer` 执行）
 

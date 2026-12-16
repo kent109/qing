@@ -33,8 +33,11 @@ permissions:
 ## 开工前必须读取
 
 1. 当前任务对应的需求文档（路径由主 Agent 传入，位于 `.harness/deliverables/features/` 或 `bugfixes/`）。
-2. `.harness/specs/CODE_SPEC.md` — 编码硬性约束与度量阈值。
-3. 需求文档“验收标准”章节中的每一条可执行断言。
+2. `.harness/specs/CODE_SPEC.md` — 跨栈通用总纲。
+3. **本次变更涉及的栈规范**（按需求文档"范围"声明的目录判断，多栈都改就都读）：
+   `app/backend` → `specs/code/backend-java.md`；`app/frontend` → `specs/code/frontend-vue-ts.md`；
+   `app/android` → `specs/code/android-kotlin.md`。栈规范含本项目既有组件范式与资源约定，是"先看邻居"的索引。
+4. 需求文档“验收标准”章节中的每一条可执行断言。
 
 **如果需求文档的 `validate_doc.py` 未通过，或计划门禁未批准，拒绝开始编码并向上报告。**
 

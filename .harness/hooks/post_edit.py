@@ -86,8 +86,12 @@ def check_file(path: Path) -> list[str]:
         return check_python(path)
     if suffix == ".java":
         return check_block_lang(path, "java")
+    if suffix == ".kt":
+        return check_block_lang(path, "kotlin")
     if suffix in TS_SUFFIXES:
         return check_block_lang(path, "ts")
+    if suffix == ".vue":
+        return check_vue(path)
     return []
 
 
@@ -178,6 +182,18 @@ TS_CONST_FN_RE = re.compile(
 TS_CC_RE = re.compile(r"\b(if|for|while|case|catch)\b|&&|\|\||\?(?![.?])")
 TS_CONTROL_WORDS = JAVA_CONTROL_WORDS
 
+# Kotlin：类（class/interface/object；enum class 经前缀修饰符匹配）与 fun 声明；块扫描与 Java 同构
+KT_CLASS_RE = re.compile(
+    r"^\s*(?:(?:public|private|protected|internal|open|abstract|sealed|data|enum|value|annotation)\s+)*"
+    r"(?:class|interface|object)\s+(\w+)"
+)
+KT_FUN_RE = re.compile(
+    r"^\s*(?:(?:public|private|protected|internal|open|override|inline|operator|infix|tailrec|suspend|expect|actual)\s+)*"
+    r"(?:suspend\s+)?fun\s*(?:<[^>]+>\s*)?(?:[\w.]+\.)?(\w+)\s*\("
+)
+KT_CC_RE = re.compile(r"\b(if|for|while|case|catch|when)\b|&&|\|\|")
+KT_CONTROL_WORDS = JAVA_CONTROL_WORDS | {"when"}
+
 FORWARDING_RE = re.compile(r"^(?:return\s+)?this\.\w+\s*\(")
 
 
@@ -245,14 +261,20 @@ def _forwarding_ratio(lines: list[str], methods: list[tuple[int, int]], block_en
     return fwd
 
 
-def check_block_lang(path: Path, lang: str) -> list[str]:
-    text = path.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
+def check_block_lang(path: Path, lang: str, lines: list[str] | None = None, offset: int = 0) -> list[str]:
+    if lines is None:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
     violations = []
 
     if lang == "java":
         class_re, func_res, cc_re, ctrl = (
             JAVA_CLASS_RE, [JAVA_METHOD_RE], JAVA_CC_RE, JAVA_CONTROL_WORDS,
+        )
+        ends_brace = False
+    elif lang == "kotlin":
+        class_re, func_res, cc_re, ctrl = (
+            KT_CLASS_RE, [KT_FUN_RE], KT_CC_RE, KT_CONTROL_WORDS,
         )
         ends_brace = False
     else:
@@ -261,6 +283,9 @@ def check_block_lang(path: Path, lang: str) -> list[str]:
             TS_CONTROL_WORDS,
         )
         ends_brace = True
+
+    def lineno(i: int) -> int:
+        return i + 1 + offset
 
     # 顶层单元数：列 0 起始的 class/function 头
     top_units = 0
@@ -271,7 +296,7 @@ def check_block_lang(path: Path, lang: str) -> list[str]:
             top_units += 1
     if top_units > CFG["max_top_level_units_per_file"]:
         violations.append(
-            f"FILE_UNITS {path}: {top_units} top-level units"
+            f"FILE_UNITS {path}:{lineno(0) if lines else 1}: {top_units} top-level units"
             f" > {CFG['max_top_level_units_per_file']}"
         )
 
@@ -279,12 +304,12 @@ def check_block_lang(path: Path, lang: str) -> list[str]:
     for i, name in _method_headers(lines, class_re, ctrl, ends_with_brace=False):
         end = _block_end(lines, i)
         if end is None:
-            violations.append(f"BRACE_IMBALANCE {path}:{i + 1} class {name} 块未闭合")
+            violations.append(f"BRACE_IMBALANCE {path}:{lineno(i)} class {name} 块未闭合")
             continue
         loc = _effective_loc(lines, i, end)
         if loc > CFG["max_class_effective_loc"]:
             violations.append(
-                f"CLASS_LOC {path}:{i + 1} {name} effective LOC > {CFG['max_class_effective_loc']}"
+                f"CLASS_LOC {path}:{lineno(i)} {name} effective LOC > {CFG['max_class_effective_loc']}"
             )
         methods = []
         for fr in func_res:
@@ -293,13 +318,13 @@ def check_block_lang(path: Path, lang: str) -> list[str]:
         methods = [(i + 1 + idx, n) for idx, n in methods]
         if len(methods) > CFG["max_class_methods"]:
             violations.append(
-                f"CLASS_METHODS {path}:{i + 1} {name} has {len(methods)}"
+                f"CLASS_METHODS {path}:{lineno(i)} {name} has {len(methods)}"
                 f" > {CFG['max_class_methods']}"
             )
         fwd = _forwarding_ratio(lines, methods, end)
         if methods and fwd / len(methods) > CFG["forwarding_method_ratio_block"]:
             violations.append(
-                f"FORWARDING_CLASS {path}:{i + 1} {name} forwarding ratio"
+                f"FORWARDING_CLASS {path}:{lineno(i)} {name} forwarding ratio"
                 f" {fwd}/{len(methods)} > {CFG['forwarding_method_ratio_block']}"
             )
 
@@ -311,33 +336,92 @@ def check_block_lang(path: Path, lang: str) -> list[str]:
         end = _block_end(lines, start)
         if end is None:
             violations.append(
-                f"BRACE_IMBALANCE {path}:{start + 1} function {name} 块未闭合"
+                f"BRACE_IMBALANCE {path}:{lineno(start)} function {name} 块未闭合"
             )
             continue
         loc = _effective_loc(lines, start, end)
         if loc > CFG["max_function_loc"]:
             violations.append(
-                f"FUNCTION_LOC {path}:{start + 1} {name} > {CFG['max_function_loc']} lines"
+                f"FUNCTION_LOC {path}:{lineno(start)} {name} > {CFG['max_function_loc']} lines"
             )
         block_text = "\n".join(lines[start : end + 1])
         cc = 1 + len(cc_re.findall(block_text))
         if cc > CFG["max_cyclomatic_complexity"]:
             violations.append(
-                f"CYCLOMATIC {path}:{start + 1} {name} CC={cc}"
+                f"CYCLOMATIC {path}:{lineno(start)} {name} CC={cc}"
                 f" > {CFG['max_cyclomatic_complexity']}"
             )
 
     return violations
 
 
+def check_vue(path: Path) -> list[str]:
+    """SFC 只扫 <script> 块（TS 规则），行号映射回 .vue 原文件。"""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    violations: list[str] = []
+    in_script = False
+    block_start = 0
+    for i, line in enumerate(lines):
+        s = line.strip().lower()
+        if not in_script and s.startswith("<script"):
+            in_script = True
+            block_start = i + 1
+            if s.endswith("</script>"):  # 单行空 script
+                in_script = False
+            continue
+        if in_script and s.startswith("</script>"):
+            seg = lines[block_start:i]
+            if seg:
+                violations.extend(
+                    check_block_lang(path, "ts", lines=seg, offset=block_start)
+                )
+            in_script = False
+    return violations
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         return 0
-    all_v = []
+    import subprocess, tempfile
+
+    def head_violations(rel: str, suffix: str) -> int:
+        """HEAD 版本的违规数；新文件基线为 0。"""
+        r = subprocess.run(
+            ["git", "show", f"HEAD:{rel}"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if r.returncode != 0:
+            return 0
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=suffix, encoding="utf-8", delete=False, dir=str(Path.cwd())
+        ) as t:
+            t.write(r.stdout)
+            tmp = Path(t.name)
+        try:
+            return len(check_file(tmp))
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    all_v: list[str] = []
     for arg in sys.argv[1:]:
         p = Path(arg)
-        if p.exists() and p.is_file():
-            all_v.extend(check_file(p))
+        if not (p.exists() and p.is_file()):
+            continue
+        work = check_file(p)
+        # 基线规则：只拦"违规数比 HEAD 增加"的文件——存量债务不阻断本次编辑
+        #（否则历史大文件让 coder 的任何修改都被拦死），新增文件基线为 0 必须干净
+        try:
+            base = head_violations(p.as_posix(), p.suffix)
+        except Exception as e:  # noqa: BLE001 — 基线取不到时退化为严格模式
+            print(f"[WARN] 基线计算失败 {p}: {e}，按 0 处理")
+            base = 0
+        if len(work) > base:
+            extra = work[base:]
+            all_v.append(
+                f"[{p}] 违规数超出基线：{len(work)} > HEAD 的 {base}，本次新增/恶化："
+            )
+            all_v.extend(extra)
     if all_v:
         print("\n".join(all_v))
         return 1

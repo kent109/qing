@@ -253,6 +253,60 @@ def check_empty_catch(files: list[str]) -> list[dict]:
     return findings
 
 
+# ---- 栈级机械规则（方案 B：specs/code/*.md 的【强制】条目确定性化） ----
+# 每条规则只在对应后缀的新增行上生效，避免跨栈误报。
+STACK_RULES: dict[str, list[dict]] = {
+    ".java": [
+        {"re": r"Executors\s*\.\s*new", "severity": "P1", "ruleId": "CONCURRENCY-EXECUTORS",
+         "message": "禁止用 Executors 工厂创建线程池，必须显式 ThreadPoolExecutor 七参数构造（specs/code/backend-java.md §1）。"},
+        {"re": r"\bnew\s+Thread\s*\(", "severity": "P1", "ruleId": "CONCURRENCY-BARE-THREAD",
+         "message": "禁止裸 new Thread 启动线程（specs/code/backend-java.md §1）。"},
+    ],
+    ".kt": [
+        {"re": r"\bGlobalScope\b", "severity": "P1", "ruleId": "CONCURRENCY-GLOBAL-SCOPE",
+         "message": "禁止 GlobalScope 协程，用 viewModelScope/lifecycleScope（specs/code/android-kotlin.md §2）。"},
+        {"re": r"Executors\s*\.\s*new", "severity": "P1", "ruleId": "CONCURRENCY-EXECUTORS",
+         "message": "禁止用 Executors 工厂创建线程池（specs/code/android-kotlin.md §2）。"},
+        {"re": r"\bThread\s*[\(\{]", "severity": "P1", "ruleId": "CONCURRENCY-BARE-THREAD",
+         "message": "禁止裸 Thread 启动线程，用协程（specs/code/android-kotlin.md §2）。"},
+    ],
+}
+
+STACK_SPEC_MAP = [
+    ("app/backend", "specs/code/backend-java.md"),
+    ("app/frontend", "specs/code/frontend-vue-ts.md"),
+    ("app/android", "specs/code/android-kotlin.md"),
+]
+
+
+def check_stack_patterns(files: list[str]) -> list[dict]:
+    findings = []
+    for f in files:
+        rules = STACK_RULES.get(Path(f).suffix.lower())
+        if not rules:
+            continue
+        added, _ = diff_lines(f)
+        for item in added:
+            for rule in rules:
+                if re.search(rule["re"], item["content"]):
+                    findings.append(
+                        {
+                            "severity": rule["severity"],
+                            "file": f,
+                            "line": item["line"],
+                            "ruleId": rule["ruleId"],
+                            "message": rule["message"],
+                            "evidence": item["content"].strip()[:160],
+                        }
+                    )
+    return findings
+
+
+def relevant_specs(files: list[str]) -> list[str]:
+    """按变更文件推断本次应加载的栈规范，供 reviewer 按需取用。"""
+    return [spec for prefix, spec in STACK_SPEC_MAP if any(f.startswith(prefix) for f in files)]
+
+
 # scope 检查豁免：.harness 的运行时状态/日志/构建产物由门禁脚本在流程内合法写入
 # （plan_gate 写 current_state.md、validate_doc 写 sentinel 等），
 # 不属于产品代码范围；deliverables 文档与 specs/policies 仍受范围约束
@@ -273,6 +327,7 @@ def mechanical_phase() -> int:
         + check_removed_lines(files)
         + check_added_lines(files)
         + check_empty_catch(files)
+        + check_stack_patterns(files)
     )
 
     # 包装来自 diff 的 evidence（属于被测代码，不可信）
@@ -286,6 +341,7 @@ def mechanical_phase() -> int:
         "phase": "mechanical",
         "taskId": load_sentinel().get("taskId"),
         "changedFiles": files,
+        "relevantSpecs": relevant_specs(files),
         "findings": findings,
         "verdict": "fail" if blocks else "pass",
         "finishedAt": now_iso(),

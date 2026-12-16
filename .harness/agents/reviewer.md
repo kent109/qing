@@ -67,8 +67,11 @@ permissions:
 
 ## 工作流程（三步走，硬约束）
 
-1. **读输入**（≤5 轮）：需求文档的"范围"与"验收标准"、REVIEW_SPEC、
-   `review-mechanical.json`、`review-diff.patch`。
+1. **读输入**（≤6 轮）：需求文档的"范围"与"验收标准"、REVIEW_SPEC、
+   `review-mechanical.json`、`review-diff.patch`；
+   并按 patch 涉及的栈加载对应规范作为审查依据（`app/backend` → `specs/code/backend-java.md`、
+   `app/frontend` → `specs/code/frontend-vue-ts.md`、`app/android` → `specs/code/android-kotlin.md`）。
+   栈规范中的【强制】条目与既有范式引用是判断"是否违反项目约定"的直接依据。
 2. **审 hunk**（≤20 轮）：逐 hunk 判断逻辑正确性、需求符合度、AI-slop 痕迹。
    需要上下文时按"整文件读取例外"读原文件（每文件最多一次）；
    对 AC 落实有疑虑时记 finding，**不跑断言**。
