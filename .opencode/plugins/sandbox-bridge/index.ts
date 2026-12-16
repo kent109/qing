@@ -9,8 +9,13 @@
 import { spawnSync } from "node:child_process";
 // @ts-ignore - 同上
 import { readFileSync } from "node:fs";
+// @ts-ignore - 同上
+import { join } from "node:path";
 
 type ToolEvent = { tool?: string; input?: Record<string, any> };
+
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
 
 // 沙箱豁免白名单（来自 policy.json 的 sandbox.exemptPrefixes）
 let exemptPrefixes: string[] | null = null;
@@ -18,7 +23,7 @@ function loadExemptPrefixes(): string[] {
     if (exemptPrefixes) return exemptPrefixes;
     try {
         const policy = JSON.parse(
-            readFileSync(".harness/sandbox/policy.json", "utf-8")
+            readFileSync(join(ROOT, ".harness/sandbox/policy.json"), "utf-8")
         );
         const list = policy?.sandbox?.exemptPrefixes;
         exemptPrefixes = Array.isArray(list) ? list : [];
@@ -53,6 +58,7 @@ function resolvePython(): string {
 export default {
     id: "sandbox-bridge",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         await ctx.tool.hook("execute.before", (event: ToolEvent) => {
             const tool = event?.tool ?? "";
             if (tool !== "bash" && tool !== "shell") return;
@@ -66,7 +72,7 @@ export default {
 
             // 将命令改写为“通过 sandbox_run.py 执行”
             args.command = [
-                resolvePython(), ".harness/scripts/sandbox_run.py",
+                resolvePython(), join(ROOT, ".harness/scripts/sandbox_run.py"),
                 "--", command,
             ].join(" ");
         });

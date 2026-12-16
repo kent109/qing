@@ -13,10 +13,14 @@
 import { spawnSync } from "node:child_process";
 // @ts-ignore - 同上
 import { readFileSync } from "node:fs";
+// @ts-ignore - 同上
+import { join } from "node:path";
 
 type ToolEvent = { tool?: string; sessionID?: string; callID?: string; input?: Record<string, any> };
 
-const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
+const SENTINEL_REL = ".harness/sessions/sentinel-state.json";
 
 // 并发拦截标记：超过 30 分钟视为孤儿标记（前次派发被中断未正常收尾），自动放行
 let activeSubagent: { agent: string; startedAt: number } | null = null;
@@ -31,6 +35,7 @@ const CONCURRENT_PAIRS: Record<string, Set<string>> = {
 export default {
     id: "task-gate",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         await ctx.tool.hook("execute.before", (event: ToolEvent) => {
             const tool = event?.tool ?? "";
             const args = event?.input ?? {};
@@ -53,7 +58,7 @@ export default {
                 if (agentName === "coder") {
                     let planGate = "";
                     try {
-                        planGate = String((JSON.parse(readFileSync(SENTINEL_PATH, "utf-8") ) as any).planGate ?? "");
+                        planGate = String((JSON.parse(readFileSync(join(ROOT, SENTINEL_REL), "utf-8") ) as any).planGate ?? "");
                     } catch {
                         // 读不到 sentinel 按未批准处理，fail-closed
                     }
@@ -79,7 +84,7 @@ export default {
 
             let sentinel: { taskId?: string } = {};
             try {
-                sentinel = JSON.parse(readFileSync(SENTINEL_PATH, "utf-8"));
+                sentinel = JSON.parse(readFileSync(join(ROOT, SENTINEL_REL), "utf-8"));
             } catch {
                 // 文件不存在或解析失败按空状态处理
             }
@@ -103,7 +108,7 @@ export default {
             args.command = cmd;
 
             // 同步执行门禁，非零即阻断（命令以 python 开头，去掉首段取脚本参数）
-            const r = spawnSync("python", cmd.split(" ").slice(1), { encoding: "utf-8" });
+            const r = spawnSync("python", cmd.split(" ").slice(1), { cwd: ROOT, encoding: "utf-8" });
             if (r.status !== 0) {
                 throw new Error(`task-gate 门禁未通过:\n${r.stdout}\n${r.stderr}`);
             }

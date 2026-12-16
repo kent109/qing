@@ -25,7 +25,9 @@ type PluginCtx = {
     };
 };
 
-const SESSIONS = join(process.cwd(), ".harness/sessions");
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
+const SESSIONS = join(ROOT, ".harness/sessions");
 const SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
 
 // finalize 注入去重窗口：5 分钟内不重复注入（与 sentinel_set.py --cas 的秒数保持一致）
@@ -35,7 +37,7 @@ const FINALIZE_DEDUP_WINDOW_SEC = 300;
 const PREVIEW_HINT_WINDOW_SEC = 1800;
 
 // 任务预算配置（时长/高风险上限）：sentinel.budget 持久化，跨重启累计
-const BUDGET_CONFIG_PATH = join(process.cwd(), ".harness/configs/budgets.json");
+const BUDGET_CONFIG_PATH = join(ROOT, ".harness/configs/budgets.json");
 const BUDGET_DEFAULTS = { maxDurationMinutes: 120, maxRiskEvents: 20 };
 
 function loadBudgetConfig(): typeof BUDGET_DEFAULTS {
@@ -189,7 +191,7 @@ async function computeUsage(
 ): Promise<{ tokens: number; cost: number }> {
   // 注入的会话域按 SDK 版本可能有数组或 {data} 信封两种形状，运行时兼容
   const res = await sessionApi.list({
-    query: { directory: process.cwd() },
+    query: { directory: ROOT },
   });
   const raw =
     (res as { data?: unknown })?.data ??
@@ -264,6 +266,9 @@ async function injectPrompt(
 async function GateFixLoop(ctx: PluginCtx) {
   const sessionApi = ctx.session;
 
+  // 修正基准目录：server 进程 cwd 不一定是项目根
+  ROOT = String((ctx as any)?.location?.directory || process.cwd());
+
   // V2：事件订阅经 ctx.event.subscribe 注册（V1 返回 event 钩子被静默忽略）
   await ctx.event.subscribe(async ({ event }) => {
       if (event.type !== "session.idle") return;
@@ -293,11 +298,11 @@ async function GateFixLoop(ctx: PluginCtx) {
       const budgetReason = checkBudgetTripped(sentinel, undefined, usage);
       if (budgetReason) {
         if (sentinel.budgetNotifiedAt) return; // 已通知过，静默
-        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        const script = join(ROOT, ".harness/scripts/sentinel_set.py");
         spawnSync(
           "python",
           [script, `budgetNotifiedAt="${new Date().toISOString()}"`],
-          { cwd: process.cwd(), encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8" }
         );
         await injectPrompt(
           sessionApi,
@@ -383,17 +388,17 @@ async function GateFixLoop(ctx: PluginCtx) {
         sentinel.status !== "completed"
       ) {
         // CAS 写去重时间戳：窗口内已提示过（exit 3）则跳过，避免人工测试期间每次 idle 都重复注入
-        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        const script = join(ROOT, ".harness/scripts/sentinel_set.py");
         const cas = spawnSync(
-            "python",
-            [
+          "python",
+          [
                 script,
                 "--cas",
                 "previewHintAt",
                 String(PREVIEW_HINT_WINDOW_SEC),
                 `"${new Date().toISOString()}"`,
             ],
-            { cwd: process.cwd(), encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8" }
         );
         if (cas.status === 3) return; // 30 分钟窗口内刚提示过
 
@@ -423,17 +428,17 @@ async function GateFixLoop(ctx: PluginCtx) {
       // ---- 分支 2：四态就绪且未完成 → 触发 finalize ----
       if (shouldTriggerFinalize(sentinel)) {
         // CAS 写去重时间戳：窗口内已被其他会话写入（exit 3）则跳过本次注入，防双注入
-        const script = join(process.cwd(), ".harness/scripts/sentinel_set.py");
+        const script = join(ROOT, ".harness/scripts/sentinel_set.py");
         const cas = spawnSync(
-            "python",
-            [
+          "python",
+          [
                 script,
                 "--cas",
                 "finalizeRequestedAt",
                 String(FINALIZE_DEDUP_WINDOW_SEC),
                 `"${new Date().toISOString()}"`,
             ],
-            { cwd: process.cwd(), encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8" }
         );
         if (cas.status === 3) return; // 刚注入过，去重窗口内
         const tsWriteOk = cas.status === 0;

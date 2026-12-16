@@ -15,11 +15,14 @@ import { spawnSync } from "node:child_process";
 // @ts-ignore - 同上
 import { readFileSync } from "node:fs";
 // @ts-ignore - 同上
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep, join } from "node:path";
 
 type ToolEvent = { tool?: string; sessionID?: string; callID?: string; input?: Record<string, any> };
 
-const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
+// 插件 server 进程的 cwd 不一定是项目根（实测可能是用户主目录），
+// 一律以 ctx.location.directory（插件加载位置）为基准
+let ROOT = process.cwd();
+const SENTINEL_REL = ".harness/sessions/sentinel-state.json";
 const EDIT_TOOLS = new Set(["edit", "write", "multiedit", "patch"]);
 
 // 从工具参数中提取待写文件路径（edit/write 用 filePath，multiedit 可能带 edits 数组）
@@ -39,15 +42,15 @@ function collectEditPaths(args: Record<string, any>): string[] {
 
 // 路径是否落在受保护的业务目录 app/** 下（绝对与相对路径均可）
 function isUnderApp(p: string): boolean {
-    const abs = isAbsolute(p) ? p : resolve(process.cwd(), p);
-    const rel = relative(process.cwd(), abs);
+    const abs = isAbsolute(p) ? p : resolve(ROOT, p);
+    const rel = relative(ROOT, abs);
     const parts = rel.split(sep);
     return parts[0] === "app" && parts.length > 1;
 }
 
 function readSentinel(): Record<string, any> {
     try {
-        return JSON.parse(readFileSync(SENTINEL_PATH, "utf-8"));
+        return JSON.parse(readFileSync(join(ROOT, SENTINEL_REL), "utf-8"));
     } catch {
         return {};
     }
@@ -56,6 +59,7 @@ function readSentinel(): Record<string, any> {
 export default {
     id: "pre-tool-gate",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         await ctx.tool.hook("execute.before", (event: ToolEvent) => {
             const tool = event?.tool ?? "";
             const args = event?.input ?? {};
@@ -67,7 +71,7 @@ export default {
                     const r = spawnSync(
                         "python",
                         [".harness/scripts/session_guard.py", String(event?.sessionID ?? "")],
-                        { encoding: "utf-8" },
+                        { cwd: ROOT, encoding: "utf-8" },
                     );
                     let identity: { agent?: string; is_main?: boolean | null } = {};
                     try {
@@ -108,7 +112,7 @@ export default {
             const command = args?.command;
             if (!command) return;
 
-            const r = spawnSync("python", [".harness/hooks/pre_tool.py", command], { encoding: "utf-8" });
+            const r = spawnSync("python", [".harness/hooks/pre_tool.py", command], { cwd: ROOT, encoding: "utf-8" });
             // 准入引擎无法给出判定时必须 fail-closed，否则门禁会被静默旁路
             if (r.error || (r.status !== 0 && r.status !== 1 && r.status !== 2)) {
                 const detail = ((r.error?.message || "") + (r.stderr || "")).trim();

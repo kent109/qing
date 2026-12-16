@@ -15,9 +15,13 @@ const GATED_SCRIPTS = [
     { pattern: /build_debug\.py/, name: "buildGate" },
 ];
 
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
+
 export default {
     id: "gate-consumer",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         await ctx.tool.hook("execute.before", (event: ToolEvent) => {
             const tool = event?.tool ?? "";
             if (tool !== "bash" && tool !== "shell") return;
@@ -30,8 +34,8 @@ export default {
             // 在钩子内同步执行门禁脚本
             const r =
                 process.platform === "win32"
-                    ? spawnSync(cmd, { cwd: process.cwd(), encoding: "utf-8", shell: true })
-                    : spawnSync("bash", ["-lc", cmd], { cwd: process.cwd(), encoding: "utf-8" });
+                    ? spawnSync(cmd, { cwd: ROOT, encoding: "utf-8", shell: true })
+                    : spawnSync("bash", ["-lc", cmd], { cwd: ROOT, encoding: "utf-8" });
 
             if (r.error || r.status !== 0) {
                 const detail = ((r.error?.message || "") + (r.stdout || "") + (r.stderr || "")).trim();

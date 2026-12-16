@@ -18,10 +18,12 @@ type SessionCtx = {
     };
 };
 
-const SESSIONS = join(process.cwd(), ".harness/sessions");
-const CURRENT_STATE_PATH = join(SESSIONS, "current_state.md");
-const SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
-const AGENTS_MD_PATH = join(process.cwd(), "AGENTS.md");
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
+let SESSIONS = join(ROOT, ".harness/sessions");
+let CURRENT_STATE_PATH = join(SESSIONS, "current_state.md");
+let SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
+let AGENTS_MD_PATH = join(ROOT, "AGENTS.md");
 
 const MAX_STATE_CHARS = 1500;
 const MAX_SENTINEL_CHARS = 1200;
@@ -142,6 +144,13 @@ function pushSystemText(system: any, text: string): void {
 export default {
     id: "state-injector",
     async setup(ctx: SessionCtx) {
+        // 修正基准目录：server 进程 cwd 不一定是项目根
+        ROOT = String((ctx as any)?.location?.directory || process.cwd());
+        SESSIONS = join(ROOT, ".harness/sessions");
+        CURRENT_STATE_PATH = join(SESSIONS, "current_state.md");
+        SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
+        AGENTS_MD_PATH = join(ROOT, "AGENTS.md");
+
         // 压缩前：把 AGENTS.md 核心规则 + 门禁状态 + 优先级声明注入压缩上下文。
         // V2 compaction 事件载体未在文档中明确，防御性兼容 context/output.context 两种位置
         await ctx.session.hook("compaction", (event: any) => {

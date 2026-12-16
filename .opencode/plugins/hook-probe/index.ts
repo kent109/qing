@@ -9,13 +9,14 @@ import { appendFileSync, mkdirSync } from "node:fs";
 // @ts-ignore - 同上
 import { join } from "node:path";
 
-const LOG_DIR = join(process.cwd(), ".harness", "logs");
+// 插件 server 进程的 cwd 不一定是项目根，一律以 ctx.location.directory 为基准
+let ROOT = process.cwd();
 
 function rec(tag: string, data: unknown): void {
     try {
-        mkdirSync(LOG_DIR, { recursive: true });
+        mkdirSync(join(ROOT, ".harness", "logs"), { recursive: true });
         appendFileSync(
-            join(LOG_DIR, "hook-probe.log"),
+            join(ROOT, ".harness", "logs", "hook-probe.log"),
             `[${new Date().toISOString()}] ${tag} ${safeJson(data)}\n`
         );
     } catch {
@@ -36,8 +37,10 @@ function safeJson(data: unknown): string {
 export default {
     id: "hook-probe",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         rec("setup", {
             cwd: process.cwd(),
+            root: ROOT,
             location: ctx?.location,
             hasToolHook: typeof ctx?.tool?.hook,
             hasEventSubscribe: typeof ctx?.event?.subscribe,

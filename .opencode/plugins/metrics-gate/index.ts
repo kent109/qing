@@ -9,6 +9,10 @@ import { spawnSync } from "node:child_process";
 
 type ToolEvent = { tool?: string; callID?: string; input?: Record<string, any> };
 
+// 插件 server 进程的 cwd 不一定是项目根（实测可能是用户主目录），
+// 一律以 ctx.location.directory（插件加载位置）为基准
+let ROOT = process.cwd();
+
 const FILE_TOOLS = ["edit", "write", "patch", "multiedit"];
 // 与 post_edit.py 支持的栈保持一致（py/java/kt/ts/js/vue）
 const TRACKED_EXT = [".py", ".java", ".kt", ".ts", ".js", ".vue"];
@@ -24,6 +28,7 @@ function trackedPath(args: Record<string, any> | undefined): string | null {
 export default {
     id: "metrics-gate",
     async setup(ctx: any) {
+        ROOT = String(ctx?.location?.directory || process.cwd());
         // after 钩子可能拿不到 args，先在 before 阶段按 callID 记录被编辑的文件路径
         const pending = new Map<string, string>();
 
@@ -44,7 +49,7 @@ export default {
             const result = spawnSync(
                 "python",
                 [".harness/scripts/post_edit.py", filePath],
-                { encoding: "utf-8" }
+                { cwd: ROOT, encoding: "utf-8" }
             );
 
             if (result.status !== 0) {
