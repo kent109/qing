@@ -1,17 +1,20 @@
 ﻿// .opencode/plugins/state-injector/index.ts
 
-// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
+// OpenCode 2.x 插件 API：session 钩子在 setup(ctx) 内经 ctx.session.hook 注册
+// （V1 的 experimental.chat.system.transform / experimental.session.compacting 已改名：
+//   → context / compaction，回调收到单个 mutable event）
 
-// 状态注入插件：在每个会话的 system 消息中注入上次会话的 current_state.md 和 sentinel 门禁状态摘要，帮助 coder 理解当前任务状态和阻塞点。
+// 状态注入插件：在每次模型请求的 system 上下文中注入 current_state.md 摘要与
+// sentinel 门禁状态摘要，并在压缩前注入必须保留的规则，帮助会话理解当前任务状态。
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { readFileSync, existsSync } from "node:fs";
 // @ts-ignore - 同上
 import { join } from "node:path";
 
-type PluginCtx = {
+type SessionCtx = {
     session: {
-        hook: (name: string, cb: (...args: any[]) => Promise<void> | void) => Promise<void> | void;
+        hook: (name: string, cb: (event: any) => Promise<void> | void) => Promise<void> | void;
     };
 };
 
@@ -52,7 +55,6 @@ function truncate(text: string, max: number, hint: string): string {
 
 /**
  * 从 AGENTS.md 中提取“核心规则”段落。
- * 按标题匹配，只保留导航中的核心规则和各阶段约束，不注入整个文件。
  */
 function extractAgentsCoreRules(): string | null {
     const raw = readFileSafe(AGENTS_MD_PATH);
@@ -127,54 +129,53 @@ function buildRuntimeInjection(): string {
     return parts.join("\n\n");
 }
 
-async function StateInjector(ctx: PluginCtx) {
-    const { session } = ctx;
+// 向 system 数组注入文本：兼容 parts 对象数组与纯字符串数组两种历史形状
+function pushSystemText(system: any, text: string): void {
+    if (!Array.isArray(system)) return;
+    if (system.length === 0 || typeof system[0] === "string") {
+        system.push(text);
+    } else {
+        system.push({ type: "text", text });
+    }
+}
 
-    // 压缩前：把 AGENTS.md 核心规则 + 门禁状态 + 优先级声明注入摘要器
-    await session.hook(
-        "experimental.session.compacting",
-        async (_input: { sessionID: string }, output: { context: string[] }) => {
+export default {
+    id: "state-injector",
+    async setup(ctx: SessionCtx) {
+        // 压缩前：把 AGENTS.md 核心规则 + 门禁状态 + 优先级声明注入压缩上下文。
+        // V2 compaction 事件载体未在文档中明确，防御性兼容 context/output.context 两种位置
+        await ctx.session.hook("compaction", (event: any) => {
+            const target = event?.context ?? event?.output?.context;
+            if (!Array.isArray(target)) return;
+
             const agents = extractAgentsCoreRules();
             if (agents) {
-                output.context.push(
+                target.push(
                     "【压缩必须保留的项目规则（来自 AGENTS.md）】\n" + agents
                 );
             }
-            output.context.push(
+            target.push(
                 "【压缩必须保留的优先级声明】\n" + PRIORITY_DECLARATION
             );
             const sentinel = buildSentinelDigest();
             const state = buildCurrentStateDigest();
             const runtimeParts = [sentinel, state].filter(Boolean);
             if (runtimeParts.length) {
-                output.context.push(
+                target.push(
                     "【压缩必须保留的 Harness 状态】\n" + runtimeParts.join("\n\n")
                 );
             }
-            output.context.push(
+            target.push(
                 "【压缩要求】摘要必须逐字保留 taskId、各 Gate 的当前值、" +
                 "pending 文件名、正在修改的文件路径，以及优先级声明。"
             );
-        }
-    );
+        });
 
-    // 每次请求：重新注入优先级声明 + 有界状态（不做“每会话一次”去重，压缩后自然恢复）
-    await session.hook(
-        "experimental.chat.system.transform",
-        async (
-            _input: { sessionID: string; model: unknown },
-            output: { system: string[] }
-        ) => {
-            const injection = buildRuntimeInjection();
-            if (Array.isArray(output.system)) {
-                output.system.push(injection);
-            }
-        }
-    );
-}
-
-// opencode v2 插件契约：default 导出须为 { id, setup } 对象
-export default {
-  id: "state-injector",
-  setup: StateInjector,
+        // 每次模型请求前：重新注入优先级声明 + 有界状态（V1: experimental.chat.system.transform）
+        await ctx.session.hook("context", (event: any) => {
+            const system = event?.system;
+            if (!Array.isArray(system)) return;
+            pushSystemText(system, buildRuntimeInjection());
+        });
+    },
 };

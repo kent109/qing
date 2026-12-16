@@ -12,15 +12,17 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 type PluginCtx = {
-  client: {
     session: {
-      get: (opts: { path: { id: string } }) => Promise<{ data?: { parentID?: string } }>;
-      prompt: (opts: {
-        path: { id: string };
-        body: { parts: Array<{ type: "text"; text: string }> };
-      }) => Promise<unknown>;
+        get: (opts: { path: { id: string } }) => Promise<{ data?: { parentID?: string } }>;
+        list: (opts?: { query?: Record<string, unknown> }) => Promise<unknown>;
+        prompt: (opts: {
+            path: { id: string };
+            body: { parts: Array<{ type: "text"; text: string }> };
+        }) => Promise<unknown>;
     };
-  };
+    event: {
+        subscribe: (cb: (event: { type: string; properties?: Record<string, unknown> }) => Promise<void> | void) => Promise<void> | void;
+    };
 };
 
 const SESSIONS = join(process.cwd(), ".harness/sessions");
@@ -182,11 +184,11 @@ export function checkBudgetTripped(
 // tokens {input, output, reasoning, cache} 与 cost（与 message 级累加逐字段一致，
 // 无需遍历消息）。幂等重算，无状态；失败时调用方回退为仅检查时长/风险。
 async function computeUsage(
-  client: PluginCtx["client"],
+  sessionApi: PluginCtx["session"],
   startedAtMs: number
 ): Promise<{ tokens: number; cost: number }> {
-  // 注入的 client 按 SDK 版本可能有数组或 {data} 信封两种形状，运行时兼容
-  const res = await (client.session as unknown as Record<string, unknown>).list({
+  // 注入的会话域按 SDK 版本可能有数组或 {data} 信封两种形状，运行时兼容
+  const res = await sessionApi.list({
     query: { directory: process.cwd() },
   });
   const raw =
@@ -235,11 +237,11 @@ function shouldTriggerFinalize(sentinel: Record<string, unknown>): boolean {
 }
 
 async function resolveTargetSession(
-  client: PluginCtx["client"],
+  sessionApi: PluginCtx["session"],
   idleSessionID: string
 ): Promise<string> {
   try {
-    const res = await client.session.get({ path: { id: idleSessionID } });
+    const res = await sessionApi.get({ path: { id: idleSessionID } });
     const parentID = res?.data?.parentID;
     if (parentID) return parentID;
   } catch {
@@ -249,31 +251,27 @@ async function resolveTargetSession(
 }
 
 async function injectPrompt(
-  client: PluginCtx["client"],
+  sessionApi: PluginCtx["session"],
   sessionID: string,
   text: string
 ): Promise<void> {
-  await client.session.prompt({
+  await sessionApi.prompt({
     path: { id: sessionID },
     body: { parts: [{ type: "text", text }] },
   });
 }
 
 async function GateFixLoop(ctx: PluginCtx) {
-  const { client } = ctx;
+  const sessionApi = ctx.session;
 
-  return {
-    event: async ({
-      event,
-    }: {
-      event: { type: string; properties?: { sessionID?: string } };
-    }) => {
+  // V2：事件订阅经 ctx.event.subscribe 注册（V1 返回 event 钩子被静默忽略）
+  await ctx.event.subscribe(async ({ event }) => {
       if (event.type !== "session.idle") return;
-      const idleSessionID = event.properties?.sessionID;
+      const idleSessionID = (event.properties as { sessionID?: string } | undefined)?.sessionID;
       if (!idleSessionID) return;
 
       // 兜底 1：主会话和子会话都监听；有 parentID 注入父会话，否则注入当前会话
-      const targetSessionID = await resolveTargetSession(client, idleSessionID);
+      const targetSessionID = await resolveTargetSession(sessionApi, idleSessionID);
 
       const sentinel = readSentinel();
       if (!sentinel) return;
@@ -282,13 +280,12 @@ async function GateFixLoop(ctx: PluginCtx) {
       if (sentinel.status === "completed") return;
 
       // ---- 分支 0：任务预算（时长/高风险/Token/成本）超限 → 单次通知转人工，停止自动流程 ----
-      // 注：并发会话可能双通知（set 非原子，未用 CAS），方向是 fail-safe 的多余提示，无害
       const startedAt = ((sentinel.budget as Record<string, unknown>)?.startedAt ??
         null) as string | null;
       let usage: { tokens: number; cost: number } | undefined;
       if (startedAt) {
         try {
-          usage = await computeUsage(client, new Date(startedAt).getTime());
+          usage = await computeUsage(sessionApi, new Date(startedAt).getTime());
         } catch {
           // usage API 失败 → 跳过 Token/成本检查（fail-open），时长/风险检查仍生效
         }
@@ -303,7 +300,7 @@ async function GateFixLoop(ctx: PluginCtx) {
           { cwd: process.cwd(), encoding: "utf-8" }
         );
         await injectPrompt(
-          client,
+          sessionApi,
           targetSessionID,
           [
             "任务预算已耗尽，gate-fix-loop 停止自动流程：",
@@ -340,7 +337,7 @@ async function GateFixLoop(ctx: PluginCtx) {
             isEnvironmentFailure(detail)
           ) {
             await injectPrompt(
-              client,
+              sessionApi,
               targetSessionID,
               `buildGate 失败属于环境问题，已停止自动修复循环。请人工查看 ${failurePath}。`
             );
@@ -352,7 +349,7 @@ async function GateFixLoop(ctx: PluginCtx) {
           const count = counter[gateName] ?? 0;
           if (count >= cfg.maxRounds) {
             await injectPrompt(
-              client,
+              sessionApi,
               targetSessionID,
               `${gateName} 已达到最大自动修复轮数（${cfg.maxRounds}），停止自动循环。请人工查看 ${failurePath}。`
             );
@@ -365,7 +362,7 @@ async function GateFixLoop(ctx: PluginCtx) {
           rounds.set(targetSessionID, counter);
 
           await injectPrompt(
-            client,
+            sessionApi,
             targetSessionID,
             [
               `gate-fix-loop: ${gateName} 未通过（第 ${count + 1}/${cfg.maxRounds} 轮）。`,
@@ -419,7 +416,7 @@ async function GateFixLoop(ctx: PluginCtx) {
             "注意：previewHintAt 写入失败（插件侧），去重窗口失效，可能重复触发 preview 提示，请检查 python 环境。"
           );
         }
-        await injectPrompt(client, targetSessionID, promptLines.join("\n"));
+        await injectPrompt(sessionApi, targetSessionID, promptLines.join("\n"));
         return;
       }
 
@@ -460,10 +457,9 @@ async function GateFixLoop(ctx: PluginCtx) {
             "注意：finalizeRequestedAt 写入失败（插件侧），去重窗口失效，可能重复触发交付提示，请检查 python 环境。"
           );
         }
-        await injectPrompt(client, targetSessionID, promptLines.join("\n"));
+        await injectPrompt(sessionApi, targetSessionID, promptLines.join("\n"));
       }
-    },
-  };
+  });
 }
 
 // opencode v2 插件契约：default 导出须为 { id, setup } 对象

@@ -1,12 +1,14 @@
 ﻿// .opencode/plugins/pre-tool-gate/index.ts
 
-// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
+// OpenCode 2.x 插件 API：钩子必须在 setup(ctx) 内经 ctx.tool.hook 注册。
+// V1 的"setup 返回钩子表"在 V2 中被静默忽略（官方迁移指南：V1 implementations
+// do not run in V2）——2026-12-16 排障确认，此前所有钩子从未生效。
+// V2 回调收到单个 mutable event（event.tool / event.input），throw 即阻断。
 
 // 工具前置门禁插件：
-// 1. bash 命令执行前先过 .harness/scripts/pre_tool.py 危险模式检查
+// 1. bash/shell 命令执行前先过 .harness/scripts/pre_tool.py 危险模式检查
 // 2. app/** 文件编辑拦截：只有 coder 子代理、且当前任务处于"计划已批准的在途状态"
-//    时才允许编辑业务代码——主会话（build）想直接改代码会被机械拒绝，
-//    强制走 planner→plan_gate→coder 的 harness 流程（提示词约束对部分模型不可靠）
+//    时才允许编辑业务代码——主会话（build）想直接改代码会被机械拒绝
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
@@ -15,8 +17,7 @@ import { readFileSync } from "node:fs";
 // @ts-ignore - 同上
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
-type ToolHookInput = { tool: string; sessionID: string; callID: string };
-type BeforeOutput = { args: Record<string, any> };
+type ToolEvent = { tool?: string; sessionID?: string; callID?: string; input?: Record<string, any> };
 
 const SENTINEL_PATH = ".harness/sessions/sentinel-state.json";
 const EDIT_TOOLS = new Set(["edit", "write", "multiedit", "patch"]);
@@ -52,16 +53,20 @@ function readSentinel(): Record<string, any> {
     }
 }
 
-async function PreToolGate() {
-    return {
-        "tool.execute.before": async (input: ToolHookInput, output: BeforeOutput) => {
+export default {
+    id: "pre-tool-gate",
+    async setup(ctx: any) {
+        await ctx.tool.hook("execute.before", (event: ToolEvent) => {
+            const tool = event?.tool ?? "";
+            const args = event?.input ?? {};
+
             // ── app/** 编辑拦截 ──────────────────────────────────────────
-            if (EDIT_TOOLS.has(input.tool)) {
-                const paths = collectEditPaths(output.args ?? {});
+            if (EDIT_TOOLS.has(tool)) {
+                const paths = collectEditPaths(args);
                 if (paths.some(isUnderApp)) {
                     const r = spawnSync(
                         "python",
-                        [".harness/scripts/session_guard.py", input.sessionID],
+                        [".harness/scripts/session_guard.py", String(event?.sessionID ?? "")],
                         { encoding: "utf-8" },
                     );
                     let identity: { agent?: string; is_main?: boolean | null } = {};
@@ -98,10 +103,9 @@ async function PreToolGate() {
                 }
             }
 
-            // ── bash 命令准入 ────────────────────────────────────────────
-            // opencode 新版把 bash 工具改名为 shell（2026-12-10 起），两个名字都接受
-            if (input.tool !== "bash" && input.tool !== "shell") return;
-            const command = output.args?.command;
+            // ── bash/shell 命令准入 ──────────────────────────────────────
+            if (tool !== "bash" && tool !== "shell") return;
+            const command = args?.command;
             if (!command) return;
 
             const r = spawnSync("python", [".harness/hooks/pre_tool.py", command], { encoding: "utf-8" });
@@ -116,22 +120,14 @@ async function PreToolGate() {
             }
 
             if (out.decision === "deny") {
-                // 抛错会中断本次工具调用
                 throw new Error(`pre_tool 拒绝执行:\n${out.reasons.join("\n")}`);
             }
             if (out.decision === "ask") {
-                // ask = 需人工确认。错误信息带回命令哈希与"批准 <hash前8位>"指引；
-                // 人工批准经 .harness/scripts/approve_cmd.py 写入 sentinel 白名单后，
-                // 同一命令文本在有效期内会被 pre_tool 直接放行（deny 不受影响）
+                // ask = 需人工确认，错误信息带回命令哈希与批准指引；
+                // 人工批准经 approve_cmd.py 写入 sentinel 白名单后放行
                 throw new Error(`pre_tool 要求人工确认:\n${out.reasons.join("\n")}`);
             }
             // allow：放行；若已配置沙箱桥接，命令随后进入 sandbox_run.py
-        },
-    };
-}
-
-// opencode v2 插件契约：default 导出须为 { id, setup } 对象
-export default {
-  id: "pre-tool-gate",
-  setup: PreToolGate,
+        });
+    },
 };

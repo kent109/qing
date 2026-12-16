@@ -1,19 +1,10 @@
 ﻿// .opencode/plugins/untrusted-wrapper/index.ts
 
-// OpenCode 2.x 插件契约：default 导出须为 { id, setup } 对象（v1 的裸 async 函数导出会加载失败）
+// OpenCode 2.x 插件 API：钩子在 setup(ctx) 内经 ctx.tool.hook 注册（V1 返回钩子表被忽略）
 
 // 外部不可信数据包装插件：拦截工具执行结果，若来源为外部不可信来源，则用 <untrusted-data> 包装输出
 
-type ToolAfterInput = {
-    tool: string;
-    sessionID: string;
-    callID: string;
-    args: Record<string, any>;
-};
-type ToolAfterOutput = {
-    output?: string;
-    metadata?: Record<string, any>;
-};
+type ToolEvent = { tool?: string; callID?: string; input?: Record<string, any>; output?: any; result?: any };
 
 const MAX_WRAP_CHARS = 20000;
 const WRAPPED_MARKER = "<untrusted-data";
@@ -51,28 +42,44 @@ function wrap(content: string, source: string): string {
     ].join("\n");
 }
 
-async function UntrustedWrapper() {
-    return {
-        "tool.execute.after": async (
-            input: ToolAfterInput,
-            output: ToolAfterOutput
-        ) => {
-            const source = externalSource(input.tool);
+// V2 after 事件的输出载体形状未在文档中明确，防御性兼容多种可能位置
+function getOutput(event: ToolEvent): { text: string; set: (t: string) => void } | null {
+    const holder = event?.output ?? event?.result ?? event?.response;
+    if (!holder) return null;
+    if (typeof holder === "string") {
+        return { text: holder, set: (t) => { (event as any).output ??= t; } };
+    }
+    if (typeof holder?.output === "string") {
+        return { text: holder.output, set: (t) => { holder.output = t; } };
+    }
+    if (typeof holder?.text === "string") {
+        return { text: holder.text, set: (t) => { holder.text = t; } };
+    }
+    if (Array.isArray(holder?.content)) {
+        const first = holder.content.find((c: any) => typeof c?.text === "string");
+        if (first) {
+            return { text: first.text, set: (t) => { first.text = t; } };
+        }
+    }
+    return null;
+}
+
+export default {
+    id: "untrusted-wrapper",
+    async setup(ctx: any) {
+        await ctx.tool.hook("execute.after", (event: ToolEvent) => {
+            const source = externalSource(event?.tool ?? "");
             if (!source) return;
 
-            const raw = output.output;
-            if (typeof raw !== "string" || !raw.trim()) return;
+            const out = getOutput(event);
+            if (!out) return;
+            const raw = out.text;
+            if (!raw.trim()) return;
 
             // 已包装过，避免重复嵌套（例如 agent 又手动调用了一次脚本）
             if (raw.includes(WRAPPED_MARKER)) return;
 
-            output.output = wrap(raw, source);
-        },
-    };
-}
-
-// opencode v2 插件契约：default 导出须为 { id, setup } 对象
-export default {
-  id: "untrusted-wrapper",
-  setup: UntrustedWrapper,
+            out.set(wrap(raw, source));
+        });
+    },
 };
