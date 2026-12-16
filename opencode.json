@@ -312,6 +312,16 @@
                     "action": "subagent",
                     "resource": "verifier",
                     "effect": "allow"
+                },
+                {
+                    "action": "edit",
+                    "resource": "app/**",
+                    "effect": "deny"
+                },
+                {
+                    "action": "edit",
+                    "resource": "app\\**",
+                    "effect": "deny"
                 }
             ]
         },

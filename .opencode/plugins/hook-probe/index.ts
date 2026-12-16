@@ -76,5 +76,18 @@ export default {
                 rec("session.compaction", { eventKeys: Object.keys(event ?? {}) })
             );
         }
+        if (typeof ctx?.permission?.hook === "function") {
+            await ctx.permission.hook("evaluate", (event: any) =>
+                rec("permission.evaluate", {
+                    eventKeys: Object.keys(event ?? {}),
+                    action: event?.action,
+                    resource: event?.resource,
+                    sessionID: event?.sessionID,
+                    agent: event?.agent,
+                })
+            );
+        } else {
+            rec("permission.hook", { available: false, keys: Object.keys(ctx ?? {}) });
+        }
     },
 };
