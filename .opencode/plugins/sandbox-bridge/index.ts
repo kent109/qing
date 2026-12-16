@@ -44,7 +44,7 @@ function resolvePython(): string {
     if (sandboxPython) return sandboxPython;
     for (const cand of ["python3", "python"]) {
         const r = spawnSync(cand, ["-c", "import docker, os; assert hasattr(os, 'getuid')"], {
-            encoding: "utf-8",
+            encoding: "utf-8", windowsHide: true,
         });
         if (r.status === 0) {
             sandboxPython = cand;

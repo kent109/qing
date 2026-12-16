@@ -35,7 +35,7 @@ export default {
             const r =
                 process.platform === "win32"
                     ? spawnSync(cmd, { cwd: ROOT, encoding: "utf-8", shell: true })
-                    : spawnSync("bash", ["-lc", cmd], { cwd: ROOT, encoding: "utf-8" });
+                    : spawnSync("bash", ["-lc", cmd], { cwd: ROOT, encoding: "utf-8", windowsHide: true });
 
             if (r.error || r.status !== 0) {
                 const detail = ((r.error?.message || "") + (r.stdout || "") + (r.stderr || "")).trim();

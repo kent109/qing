@@ -49,7 +49,7 @@ export default {
             const result = spawnSync(
                 "python",
                 [".harness/hooks/post_edit.py", filePath],
-                { cwd: ROOT, encoding: "utf-8" }
+                { cwd: ROOT, encoding: "utf-8", windowsHide: true }
             );
 
             if (result.status !== 0) {

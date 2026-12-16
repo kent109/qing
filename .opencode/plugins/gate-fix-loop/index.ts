@@ -302,7 +302,7 @@ async function GateFixLoop(ctx: PluginCtx) {
         spawnSync(
           "python",
           [script, `budgetNotifiedAt="${new Date().toISOString()}"`],
-          { cwd: ROOT, encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8", windowsHide: true }
         );
         await injectPrompt(
           sessionApi,
@@ -398,7 +398,7 @@ async function GateFixLoop(ctx: PluginCtx) {
                 String(PREVIEW_HINT_WINDOW_SEC),
                 `"${new Date().toISOString()}"`,
             ],
-          { cwd: ROOT, encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8", windowsHide: true }
         );
         if (cas.status === 3) return; // 30 分钟窗口内刚提示过
 
@@ -438,7 +438,7 @@ async function GateFixLoop(ctx: PluginCtx) {
                 String(FINALIZE_DEDUP_WINDOW_SEC),
                 `"${new Date().toISOString()}"`,
             ],
-          { cwd: ROOT, encoding: "utf-8" }
+          { cwd: ROOT, encoding: "utf-8", windowsHide: true }
         );
         if (cas.status === 3) return; // 刚注入过，去重窗口内
         const tsWriteOk = cas.status === 0;

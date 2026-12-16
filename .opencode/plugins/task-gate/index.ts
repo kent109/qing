@@ -108,7 +108,7 @@ export default {
             args.command = cmd;
 
             // 同步执行门禁，非零即阻断（命令以 python 开头，去掉首段取脚本参数）
-            const r = spawnSync("python", cmd.split(" ").slice(1), { cwd: ROOT, encoding: "utf-8" });
+            const r = spawnSync("python", cmd.split(" ").slice(1), { cwd: ROOT, encoding: "utf-8", windowsHide: true });
             if (r.status !== 0) {
                 throw new Error(`task-gate 门禁未通过:\n${r.stdout}\n${r.stderr}`);
             }
