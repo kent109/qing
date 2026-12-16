@@ -60,6 +60,34 @@ export default {
     id: "pre-tool-gate",
     async setup(ctx: any) {
         ROOT = String(ctx?.location?.directory || process.cwd());
+
+        // ── 权限评估层拦截（探针实证该钩子对 edit/shell/execute 均触发）──
+        // V2.5.1 的 edit/shell 在 Code Mode(execute) 内执行，绕过 tool.execute.before，
+        // 唯一可靠的事前拦截点是权限评估层。对 build 主会话：
+        //   1. edit/execute 目标命中 app/** → 强制 deny
+        //   2. execute(Code Mode) 全量 deny → 工具回退直连路径，交给 tool 钩子链
+        if (typeof ctx.permission?.hook === "function") {
+            await ctx.permission.hook("evaluate", (event: any) => {
+                try {
+                    if (event?.agent !== "build") return;
+                    const action = String(event?.action ?? "");
+                    const resources: string[] = Array.isArray(event?.resources)
+                        ? event.resources.map((r: any) => String(r))
+                        : [];
+                    if (action === "execute") {
+                        // build 失去 Code Mode：所有工具回退直连，tool 钩子链接管
+                        event.effect = "deny";
+                        return;
+                    }
+                    if (action === "edit" && resources.some(isUnderApp)) {
+                        event.effect = "deny";
+                    }
+                } catch {
+                    // 评估层异常不阻断权限流（权限系统自身规则仍在）
+                }
+            });
+        }
+
         await ctx.tool.hook("execute.before", (event: ToolEvent) => {
             const tool = event?.tool ?? "";
             const args = event?.input ?? {};
