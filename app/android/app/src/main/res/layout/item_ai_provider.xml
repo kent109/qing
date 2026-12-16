@@ -12,6 +12,14 @@
     android:paddingStart="24dp"
     android:paddingEnd="24dp">
 
+    <ImageView
+        android:id="@+id/ivLogo"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="12dp"
+        android:contentDescription="@null"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/tvProviderName"
         android:layout_width="0dp"

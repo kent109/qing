@@ -1,0 +1,67 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261216-01-ai-integration-ui",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiIntegrationActivity.kt",
+      "line": 94,
+      "ruleId": "LOGIC-CONSISTENCY",
+      "message": "applyAiEnabledState 的 enabled 分支无条件设置 itemModel.root.isEnabled = true，会覆盖 refreshUi 中 refreshModelRow 依据 hasKey 设置的禁用态（refreshUi 先调 refreshModelRow 后调 applyAiEnabledState）。业务影响被 openModelSelect 的 hasKey 早退防御兜底（无 KEY 点击不产生动作、alpha=0.4f 置灰保留），无功能破坏；但 disabled 语义与涟漪反馈不一致。建议 enabled 分支不无条件置 true，或在 applyAiEnabledState 末尾补一次 refreshModelRow。"
+    },
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiModelSelectActivity.kt",
+      "line": 160,
+      "ruleId": "DRY-VIOLATION",
+      "message": "「keyword 过滤 + tvAvailableTitle/tvEmptyModels 空态切换」逻辑在本文件出现两份完全相同的实现（setupSearch 的 onQueryTextChange L160-171 与 observeModels 的 collectLatest L189-199），原单一 filterModels 被删除后内联复制。建议抽回单一私有方法，两处调用。"
+    },
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiIntegrationActivity.kt",
+      "line": 44,
+      "ruleId": "DRY-VIOLATION",
+      "message": "ASCII 可打印字符 InputFilter 在 AiIntegrationActivity.asciiPrintableFilter（L44-53）与 AiModelSelectActivity.asciiModelNameFilter（L46-55）完全重复实现。建议提取为 util/ai 下顶层函数（如 AsciiInputFilter.create()）复用。"
+    },
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiIntegrationActivity.kt",
+      "line": 119,
+      "ruleId": "SPEC-DEVIATION",
+      "message": "setupAiEnableSwitch 用 runBlocking 在主线程读 DataStore，与 specs/code/android-kotlin.md §2「runBlocking 只允许出现在测试代码」字面冲突。需求文档 A-3/R-3 假设明确选择该范式（复用 LyricsOptionsActivity 既有先例）且已获 planGate 批准、人工测试通过，故不阻断；记录为已批准的技术债，后续迭代建议改 lifecycleScope + 状态回放。"
+    },
+    {
+      "severity": "P2",
+      "file": ".harness/deliverables/features/FEAT-20261216-01-ai-integration-ui.md",
+      "line": 146,
+      "ruleId": "DOC-CONTRADICTION",
+      "message": "AC22 与 AC1/AC2 互斥：AC22 要求 drawable 下存在 13 个 PNG 且 logoRes 指向 PNG；AC1/AC2 要求 13 个 ic_ai_logo_*.xml 矢量且 Registry.logoRes 指向矢量。drawable 目录实际无任何 PNG，实现遵循 AC1/AC2 与 A-1/A-2 假设（矢量 logo），人工测试通过。AC22 应为文档修订残留，建议修订文档消除矛盾（不影响本次提交）。"
+    },
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable-night/",
+      "line": 0,
+      "ruleId": "SCOPE-UNDECLARED-ADDITION",
+      "message": "实际新增文件超出文档范围章节声明：drawable-night/ic_ai_logo_openai|moonshot|anthropic.xml（夜间模式白色版 logo，视觉语义合理但范围/AC 未声明）与 drawable/ic_cipher_on.xml、ic_cipher_off.xml（AC29 引用的眼睛图标，属合理衍生但范围章节漏列）。建议回写文档范围补记，保持 scopeRoots 与实际变更一致。"
+    },
+    {
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+      "line": 13,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "注释「AI 启用开关：声明在 TitleBar 右容器内（代码通过 addViewToRight 挂载）」易误读为布局中声明了开关（实际开关由代码 new 出并 addViewToRight 动态挂载，布局仅含 TitleBar）；另外多处 KDoc 从具体技术细节改写为泛化描述（AiIntegrationActivity/AiModelSelectActivity 类注释、onProviderPicked 注释删除「清空已选模型」语义），信息量降低。建议措辞精确化。"
+    },
+    {
+      "severity": "P2",
+      "file": ".harness/deliverables/features/FEAT-20261216-01-ai-integration-ui.md",
+      "line": 70,
+      "ruleId": "DOC-TABLE-DRIFT",
+      "message": "模块变更表声明新增文案 ai_enable_desc，实际 values/values-en strings.xml 均未落地该 key；无任何 AC/REQ/代码引用（开关 contentDescription 已用 ai_enable 满足可访问性），无功能影响。建议修订表格或补 key。"
+    }
+  ],
+  "finishedAt": "2026-12-17T00:11:21+08:00"
+}

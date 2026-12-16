@@ -2,13 +2,19 @@ package com.gemform.qing.activity
 
 import android.app.Activity
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.Toast
+import android.text.InputFilter
 import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.method.PasswordTransformationMethod
 import android.text.style.ForegroundColorSpan
+import android.view.View
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.gemform.qing.R
 import com.gemform.qing.databinding.ActivityAiIntegrationBinding
@@ -17,11 +23,13 @@ import com.gemform.qing.util.ai.AiChatClient
 import com.gemform.qing.util.ai.AiProvider
 import com.gemform.qing.util.ai.AiProviderRegistry
 import com.gemform.qing.util.ai.AiSelectionStore
+import com.google.android.material.switchmaterial.SwitchMaterial
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 
 /**
- * AI 集成页：提供商选择、API KEY 加密保存、选择模型、连通性测试。
+ * AI 集成页面：提供商选择、API KEY 存储、模型选择、连通性测试
  */
 class AiIntegrationActivity : BaseActivity() {
 
@@ -30,6 +38,19 @@ class AiIntegrationActivity : BaseActivity() {
     private var provider: AiProvider = AiProviderRegistry.defaultProvider()
     private var selectedModelId: String? = null
     private var testCall: Call? = null
+    private var currentAiEnabled: Boolean = true
+
+    /** API KEY 输入过滤器：仅允许 ASCII 可打印字符（0x20-0x7E），拒绝中文及其他非 ASCII 输入 */
+    private val asciiPrintableFilter = InputFilter { source, _, _, _, _, _ ->
+        if (source.isNullOrEmpty()) {
+            null
+        } else {
+            for (i in 0 until source.length) {
+                if (source[i] < ' ' || source[i] > '~') return@InputFilter ""
+            }
+            null
+        }
+    }
 
     private val modelSelectLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -51,8 +72,65 @@ class AiIntegrationActivity : BaseActivity() {
         setupProviderRow()
         setupModelRow()
         setupSaveKey()
+        setupKeyVisibilityToggle()
         setupTest()
+        setupAiEnableSwitch()
         restoreState()
+    }
+
+    /**
+     * AI 关闭状态控制：内容区禁用（alpha + 禁用），同时显示遮罩 View 吞掉触摸事件
+     * 遮罩 View 作为 FrameLayout 直接子节点叠加在内容之上，不会遮挡滚动
+     * 注意：不设置 etApiKey.isFocusable——该写操作联动清除 focusableInTouchMode，
+     * 且恢复 isFocusable=true 不会还原，导致开关重开后点击输入框不弹输入法；
+     * 关闭态拦截由 disableMask 与 isEnabled=false 承担
+     */
+    private fun applyAiEnabledState(enabled: Boolean) {
+        currentAiEnabled = enabled
+        if (enabled) {
+            binding.disableMask.visibility = View.GONE
+            binding.smartRefreshLayout.alpha = 1f
+            binding.itemProvider.root.isEnabled = true
+            binding.itemModel.root.isEnabled = true
+            binding.btnSaveKey.isEnabled = true
+            binding.btnClearKey.isEnabled = true
+            binding.etApiKey.isEnabled = true
+            binding.etApiKey.isCursorVisible = true
+        } else {
+            binding.disableMask.visibility = View.VISIBLE
+            binding.smartRefreshLayout.alpha = 0.4f
+            binding.itemProvider.root.isEnabled = false
+            binding.itemModel.root.isEnabled = false
+            binding.btnSaveKey.isEnabled = false
+            binding.btnClearKey.isEnabled = false
+            binding.etApiKey.isEnabled = false
+            binding.etApiKey.isCursorVisible = false
+        }
+        refreshTestButton()
+    }
+
+    /** AI 启用开关：TitleBar 右侧添加 SwitchMaterial，状态与 DataStore 同步读取/写入，切换时实时更新状态 */
+    private fun setupAiEnableSwitch() {
+        val switchAiEnable = SwitchMaterial(this, null, com.google.android.material.R.attr.switchStyle).apply {
+            id = View.generateViewId()
+            contentDescription = getString(R.string.ai_enable)
+        }
+        binding.titleBar.addViewToRight(switchAiEnable)
+        val enabled = runBlocking {
+            try {
+                AiSelectionStore.isAiEnabled(applicationContext)
+            } catch (e: Exception) {
+                true
+            }
+        }
+        switchAiEnable.isChecked = enabled
+        switchAiEnable.setOnCheckedChangeListener { _, isChecked ->
+            lifecycleScope.launch {
+                AiSelectionStore.saveAiEnabled(this@AiIntegrationActivity, isChecked)
+            }
+            applyAiEnabledState(isChecked)
+        }
+        applyAiEnabledState(enabled)
     }
 
     private fun setupProviderRow() {
@@ -66,8 +144,29 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     private fun setupSaveKey() {
+        binding.etApiKey.filters = arrayOf(asciiPrintableFilter)
         binding.btnSaveKey.setOnClickListener { saveApiKey() }
         binding.btnClearKey.setOnClickListener { clearApiKey() }
+    }
+
+    /**
+     * API KEY 明文/密文切换：初始密文（on 图标），on ⇔ 密文 ⇔ PasswordTransformationMethod
+     * 独立 ImageView 叠加在输入框内右端（Material endIcon 在真机上点击不触发，弃用）
+     * 在 restoreState 之前调用，恢复的 key 以密文显示（符合"初始密文"要求）
+     */
+    private fun setupKeyVisibilityToggle() {
+        binding.etApiKey.transformationMethod = PasswordTransformationMethod.getInstance()
+        binding.ivKeyEye.setOnClickListener {
+            val isCipher = binding.etApiKey.transformationMethod is PasswordTransformationMethod
+            if (isCipher) {
+                binding.etApiKey.transformationMethod = null
+                binding.ivKeyEye.setImageResource(R.drawable.ic_cipher_off)
+            } else {
+                binding.etApiKey.transformationMethod = PasswordTransformationMethod.getInstance()
+                binding.ivKeyEye.setImageResource(R.drawable.ic_cipher_on)
+            }
+            binding.etApiKey.setSelection(binding.etApiKey.text?.length ?: 0)
+        }
     }
 
     private fun setupTest() {
@@ -90,7 +189,7 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     /**
-     * 切换提供商：模型属于不同厂商，切换后清空已选模型并持久化新的 providerId。
+     * 切换提供商：模型选择在不同提供商下切换，同时更新本地存储的 providerId
      */
     private fun onProviderPicked(picked: AiProvider) {
         if (picked.providerId == provider.providerId) {
@@ -127,9 +226,28 @@ class AiIntegrationActivity : BaseActivity() {
         refreshUi()
     }
 
-    /** 清除已保存的 API KEY，并清空已选模型。 */
+    /** 已保存 API KEY 时点击清除需先弹确认框，确认后才执行删除逻辑（与长按删除模型确认框一致） */
     private fun clearApiKey() {
+        val dangerColor = getColor(R.color.danger_text)
+        val secondaryColor = getColor(R.color.secondary)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ai_clear_key_title))
+            .setMessage(getString(R.string.ai_clear_key_message))
+            .setPositiveButton(getString(R.string.ai_clear_key_confirm)) { _, _ ->
+                performClearApiKey()
+            }
+            .setNegativeButton(getString(R.string.ai_clear_key_cancel), null)
+            .show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(dangerColor)
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(secondaryColor)
+        dialog.findViewById<TextView>(android.R.id.message)
+            ?.setTextAppearance(R.style.TextAppearance_Qing_Dialog_Message)
+    }
+
+    /** 确认后执行删除：删除 API KEY + 清除已选择模型 + 刷新 UI */
+    private fun performClearApiKey() {
         AiApiKeyStore.delete(this, provider.providerId)
+
         selectedModelId = null
         lifecycleScope.launch { AiSelectionStore.clearModelId(this@AiIntegrationActivity) }
         binding.etApiKey.setText("")
@@ -137,7 +255,7 @@ class AiIntegrationActivity : BaseActivity() {
         refreshUi()
     }
 
-    /** 已保存时标题追加绿色「 (已保存)」后缀，未保存时仅显示「API KEY」。 */
+    /** 已保存时回退显示颜色（已保存），未保存时显示未配置提示 */
     private fun refreshApiKeyLabel() {
         val saved = !AiApiKeyStore.read(this, provider.providerId).isNullOrBlank()
         if (!saved) {
@@ -187,7 +305,7 @@ class AiIntegrationActivity : BaseActivity() {
             })
     }
 
-    /** 测试结束（成功/失败）恢复「测试连通」按钮可用态 */
+    /** 测试结果成功/失败后恢复按钮状态与动态文案 */
     private fun resetTestButton() {
         binding.btnTest.isEnabled = true
         binding.btnTest.alpha = 1f
@@ -212,9 +330,10 @@ class AiIntegrationActivity : BaseActivity() {
         binding.btnClearKey.visibility = if (hasKey) View.VISIBLE else View.GONE
         refreshTestButton()
         refreshModelRow()
+        applyAiEnabledState(currentAiEnabled)
     }
 
-    /** 「选择模型」行：未保存 API KEY 时置灰不可点击 */
+    /** 选择模型/清除 API KEY 后未保存 API KEY 时无法进入模型选择 */
     private fun refreshModelRow() {
         val hasKey = !AiApiKeyStore.read(this, provider.providerId).isNullOrBlank()
         binding.itemModel.root.isEnabled = hasKey
@@ -225,7 +344,7 @@ class AiIntegrationActivity : BaseActivity() {
     private fun refreshTestButton() {
         val hasKey = !AiApiKeyStore.read(this, provider.providerId).isNullOrBlank()
         val hasModel = !selectedModelId.isNullOrBlank()
-        val enabled = hasKey && hasModel
+        val enabled = currentAiEnabled && hasKey && hasModel
         binding.btnTest.isEnabled = enabled
         binding.btnTest.alpha = if (enabled) 1f else 0.4f
     }

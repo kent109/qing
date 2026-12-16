@@ -3,6 +3,7 @@ package com.gemform.qing.activity
 import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
+import android.text.InputFilter
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -17,6 +18,7 @@ import com.gemform.qing.databinding.ActivityAiModelSelectBinding
 import com.gemform.qing.model.AiModelEntity
 import com.gemform.qing.util.ai.AiApiKeyStore
 import com.gemform.qing.util.ai.AiModelRepository
+import com.gemform.qing.util.ai.AiProvider
 import com.gemform.qing.util.ai.AiProviderRegistry
 import com.gemform.qing.util.ai.AiSelectionStore
 import kotlinx.coroutines.Job
@@ -25,11 +27,12 @@ import kotlinx.coroutines.launch
 import okhttp3.Call
 
 /**
- * AI 模型选择页。
- * - 首次进入某厂商且本地无缓存：loading + 拉取模型列表，黑名单筛选后写库
- * - 顶部 SearchView 实时筛选；「重新查询」按 id 集合差异覆盖非自定义缓存
- * - 搜索组件下方输入框 + 「添加」写入自定义模型
- * - 单选，选中行右侧对钩，点击回传给 AiIntegrationActivity
+ * AI 模型选择页面
+ * - 首次进入时若无缓存则加载模型列表供筛选与选择
+ * - 支持 SearchView 实时筛选模型（不触发重新查询，只过滤本地列表）
+ * - 支持手动添加自定义模型（通过输入框），自定义模型按创建时间降序置顶展示
+ * - 支持长按删除模型
+ * - 顶部显示厂商标题 + 水平虚线（布局引用 bg_ai_dash_divider，短横无圆点，颜色适配黑夜模式）
  */
 class AiModelSelectActivity : BaseActivity() {
 
@@ -37,6 +40,18 @@ class AiModelSelectActivity : BaseActivity() {
         const val EXTRA_PROVIDER_ID = "extra_provider_id"
         const val EXTRA_SELECTED_MODEL_ID = "extra_selected_model_id"
         const val RESULT_MODEL_ID = "result_model_id"
+    }
+
+    /** 自定义模型名输入过滤器：仅允许 ASCII 可打印字符（0x20-0x7E），拒绝中文及其他非 ASCII 输入 */
+    private val asciiModelNameFilter = InputFilter { source, _, _, _, _, _ ->
+        if (source.isNullOrEmpty()) {
+            null
+        } else {
+            for (i in 0 until source.length) {
+                if (source[i] < ' ' || source[i] > '~') return@InputFilter ""
+            }
+            null
+        }
     }
 
     private lateinit var binding: ActivityAiModelSelectBinding
@@ -58,15 +73,69 @@ class AiModelSelectActivity : BaseActivity() {
         selectedModelId = intent.getStringExtra(EXTRA_SELECTED_MODEL_ID)
 
         binding.titleBar.setOnBackClickListener { finish() }
-        setupRecyclerView()
+
+        val provider = AiProviderRegistry.byId(providerId) ?: return
+        setupProviderHeader(provider)
+        setupModelList()
         setupSearch()
-        setupAddModel()
-        setupRefresh()
+
+        binding.etCustomModel.filters = arrayOf(asciiModelNameFilter)
+        binding.btnAddModel.setOnClickListener {
+            binding.searchView.setQuery("", false)
+            binding.searchView.isIconified = true
+            val name = binding.etCustomModel.text?.toString().orEmpty()
+            if (name.isEmpty()) {
+                Toast.makeText(this, getString(R.string.ai_custom_model_empty), Toast.LENGTH_SHORT)
+                    .show()
+                return@setOnClickListener
+            }
+            lifecycleScope.launch {
+                val entity = AiModelRepository.addCustomModel(
+                    this@AiModelSelectActivity, providerId, name
+                )
+                if (entity != null) {
+                    binding.etCustomModel.setText("")
+                    Toast.makeText(
+                        this@AiModelSelectActivity,
+                        getString(R.string.ai_model_added),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    // 滚动到列表顶部，确保置顶的新增自定义模型可见
+                    binding.rvModels.smoothScrollToPosition(0)
+                }
+            }
+        }
+        binding.etCustomModel.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                binding.searchView.setQuery("", false)
+                binding.searchView.isIconified = true
+            }
+        }
+
+        binding.btnRefresh.setOnClickListener {
+            binding.searchView.setQuery("", false)
+            binding.searchView.isIconified = true
+            fetchModels(showLoading = true)
+        }
+
         observeModels()
         loadInitialModels()
     }
 
-    private fun setupRecyclerView() {
+    /** 顶部厂商标题：logo + 名称（与提供商弹窗同一资源与文案） */
+    private fun setupProviderHeader(provider: AiProvider) {
+        if (provider.logoRes != 0) {
+            binding.ivProviderLogo.setImageResource(provider.logoRes)
+            binding.ivProviderLogo.visibility = View.VISIBLE
+        } else {
+            binding.ivProviderLogo.visibility = View.GONE
+        }
+        binding.tvProviderName.text = provider.displayName
+        binding.ivProviderLogo.contentDescription = provider.displayName
+    }
+
+    /** 列表初始化：RecyclerView + 适配器（点击选择、长按删除、选中高亮） */
+    private fun setupModelList() {
         adapter = AiModelAdapter(
             onItemClick = { model -> onModelPicked(model) },
             onItemLongClick = { model -> confirmDeleteModel(model) },
@@ -77,53 +146,32 @@ class AiModelSelectActivity : BaseActivity() {
         binding.rvModels.adapter = adapter
     }
 
+    /** 搜索框：实时过滤本地列表，不触发重新查询 */
     private fun setupSearch() {
-        // Activity 重建（如切换黑白模式）后强制清空并收起搜索，避免残留 query
         binding.searchView.setQuery("", false)
         binding.searchView.isIconified = true
-
         binding.searchView.queryHint = getString(R.string.ai_search_model_keyword)
-
-        // 设置 SearchView 内部输入框的 hint 文字颜色，确保可见
-        val searchAutoComplete = binding.searchView.findViewById<
-                android.widget.AutoCompleteTextView>(
+        val searchAutoComplete = binding.searchView.findViewById<android.widget.AutoCompleteTextView>(
             androidx.appcompat.R.id.search_src_text
         )
-        searchAutoComplete?.setHintTextColor(
-            ContextCompat.getColor(this, R.color.secondary)
-        )
-
+        searchAutoComplete?.setHintTextColor(ContextCompat.getColor(this, R.color.secondary))
         binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean = false
-
             override fun onQueryTextChange(newText: String?): Boolean {
-                filterModels(newText.orEmpty())
+                val keyword = newText?.trim()?.lowercase() ?: ""
+                val filtered = if (keyword.isEmpty()) allModels
+                else allModels.filter { it.displayName.lowercase().contains(keyword) }
+                adapter.submitList(filtered)
+                if (filtered.isEmpty()) {
+                    binding.tvAvailableTitle.visibility = View.GONE
+                    binding.tvEmptyModels.visibility = View.VISIBLE
+                } else {
+                    binding.tvAvailableTitle.visibility = View.VISIBLE
+                    binding.tvEmptyModels.visibility = View.GONE
+                }
                 return true
             }
         })
-    }
-
-    private fun setupAddModel() {
-        binding.btnAddModel.setOnClickListener {
-            collapseSearch()
-            val name = binding.etCustomModel.text?.toString().orEmpty()
-            addCustomModel(name)
-        }
-        binding.etCustomModel.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) collapseSearch()
-        }
-    }
-
-    private fun setupRefresh() {
-        binding.btnRefresh.setOnClickListener {
-            collapseSearch()
-            refreshModels()
-        }
-    }
-
-    private fun collapseSearch() {
-        binding.searchView.setQuery("", false)
-        binding.searchView.isIconified = true
     }
 
     private fun observeModels() {
@@ -131,23 +179,25 @@ class AiModelSelectActivity : BaseActivity() {
         queryJob = lifecycleScope.launch {
             AiModelRepository.observeModels(this@AiModelSelectActivity, providerId)
                 .collectLatest { models ->
-                    allModels = models
-                    filterModels(binding.searchView.query?.toString().orEmpty())
+                    // 自定义模型置顶（createdAt 降序），其余保持原序（displayName 升序）
+                    val sorted = models.sortedWith(
+                        compareByDescending<AiModelEntity> { it.isCustom }
+                            .thenByDescending { it.createdAt }
+                            .thenBy { it.displayName }
+                    )
+                    allModels = sorted
+                    val keyword = binding.searchView.query?.toString()?.trim()?.lowercase() ?: ""
+                    val filtered = if (keyword.isEmpty()) sorted
+                    else sorted.filter { it.displayName.lowercase().contains(keyword) }
+                    adapter.submitList(filtered)
+                    if (filtered.isEmpty()) {
+                        binding.tvAvailableTitle.visibility = View.GONE
+                        binding.tvEmptyModels.visibility = View.VISIBLE
+                    } else {
+                        binding.tvAvailableTitle.visibility = View.VISIBLE
+                        binding.tvEmptyModels.visibility = View.GONE
+                    }
                 }
-        }
-    }
-
-    private fun filterModels(query: String) {
-        val keyword = query.trim().lowercase()
-        val filtered = if (keyword.isEmpty()) allModels
-        else allModels.filter { it.displayName.lowercase().contains(keyword) }
-        adapter.submitList(filtered)
-        if (filtered.isEmpty()) {
-            binding.tvAvailableTitle.visibility = View.GONE
-            binding.tvEmptyModels.visibility = View.VISIBLE
-        } else {
-            binding.tvAvailableTitle.visibility = View.VISIBLE
-            binding.tvEmptyModels.visibility = View.GONE
         }
     }
 
@@ -158,10 +208,6 @@ class AiModelSelectActivity : BaseActivity() {
                 fetchModels(showLoading = true)
             }
         }
-    }
-
-    private fun refreshModels() {
-        fetchModels(showLoading = true)
     }
 
     private fun fetchModels(showLoading: Boolean) {
@@ -214,31 +260,9 @@ class AiModelSelectActivity : BaseActivity() {
             })
     }
 
-    private fun addCustomModel(rawName: String) {
-        val name = rawName.trim()
-        if (name.isEmpty()) {
-            Toast.makeText(this, getString(R.string.ai_custom_model_empty), Toast.LENGTH_SHORT)
-                .show()
-            return
-        }
-        lifecycleScope.launch {
-            val entity = AiModelRepository.addCustomModel(
-                this@AiModelSelectActivity, providerId, name
-            )
-            if (entity != null) {
-                binding.etCustomModel.setText("")
-                Toast.makeText(
-                    this@AiModelSelectActivity,
-                    getString(R.string.ai_model_added),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
-
     /**
-     * 长按模型项：弹删除确认框，确认后从列表与数据库删除。
-     * 若删除的是当前选中模型，则清空选中态。
+     * 删除模型：确认后从数据库删除，同时刷新 UI
+     * 若删除的是当前选中模型，则清除选中状态
      */
     private fun confirmDeleteModel(model: AiModelEntity) {
         val dangerColor = getColor(R.color.danger_text)
@@ -265,7 +289,6 @@ class AiModelSelectActivity : BaseActivity() {
             .show()
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(dangerColor)
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(secondaryColor)
-        // 正文压小一档：appcompat 把 message 写死成 16sp，那个 TextView 在库布局里，只能按 id 取
         dialog.findViewById<TextView>(android.R.id.message)
             ?.setTextAppearance(R.style.TextAppearance_Qing_Dialog_Message)
     }
@@ -282,8 +305,8 @@ class AiModelSelectActivity : BaseActivity() {
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
-        // 主题切换导致 Activity 重建时，清除 SearchView 残留的搜索文字
-        collapseSearch()
+        binding.searchView.setQuery("", false)
+        binding.searchView.isIconified = true
     }
 
     override fun onDestroy() {

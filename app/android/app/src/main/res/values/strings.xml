@@ -519,4 +519,10 @@
     <string name="ai_delete_model_title">删除模型</string>
     <string name="ai_delete_model_message">确定要删除模型「%1$s」吗？</string>
     <string name="ai_deleted">已删除</string>
+    <string name="ai_enable">启用 AI 能力</string>
+    <string name="ai_clear_key_title">清除 API KEY</string>
+    <string name="ai_clear_key_message">清除 API KEY 会同时清除已选择模型，需重新配置。确定继续吗？</string>
+    <string name="ai_clear_key_confirm">删除</string>
+    <string name="ai_clear_key_cancel">取消</string>
+    <string name="ai_toggle_key_visibility">显示或隐藏 API KEY</string>
 </resources>

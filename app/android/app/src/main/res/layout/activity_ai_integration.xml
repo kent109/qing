@@ -10,6 +10,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- AI 启用开关：声明在 TitleBar 右容器内（代码通过 addViewToRight 挂载） -->
         <com.gemform.qing.widget.TitleBar
             android:id="@+id/titleBar"
             android:layout_width="match_parent"
@@ -141,26 +142,48 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            <FrameLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginEnd="8dp"
-                                android:layout_weight="1"
-                                android:hint="@string/ai_api_key_hint">
+                                android:layout_weight="1">
 
-                                <com.google.android.material.textfield.TextInputEditText
-                                    android:id="@+id/etApiKey"
+                                <com.google.android.material.textfield.TextInputLayout
+                                    android:id="@+id/tilApiKey"
+                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:importantForAutofill="no"
-                                    android:inputType="text"
-                                    android:maxLines="1"
-                                    android:textColor="@color/onSurface"
-                                    android:textColorHint="@color/onSurfaceVariant"
-                                    android:textSize="14sp" />
+                                    android:hint="@string/ai_api_key_hint">
 
-                            </com.google.android.material.textfield.TextInputLayout>
+                                    <com.google.android.material.textfield.TextInputEditText
+                                        android:id="@+id/etApiKey"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:importantForAutofill="no"
+                                        android:inputType="textPassword"
+                                        android:maxLines="1"
+                                        android:paddingEnd="44dp"
+                                        android:textColor="@color/onSurface"
+                                        android:textColorHint="@color/onSurfaceVariant"
+                                        android:textSize="14sp" />
+
+                                </com.google.android.material.textfield.TextInputLayout>
+
+                                <!-- API KEY 明文/密文切换眼睛：off=明文，on=密文；独立 ImageView 叠加在框内右端 -->
+                                <ImageView
+                                    android:id="@+id/ivKeyEye"
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_gravity="end|center_vertical"
+                                    android:layout_marginEnd="10dp"
+                                    android:layout_marginTop="4dp"
+                                    android:background="?attr/selectableItemBackgroundBorderless"
+                                    android:clickable="true"
+                                    android:contentDescription="@string/ai_toggle_key_visibility"
+                                    android:focusable="true"
+                                    android:src="@drawable/ic_cipher_on" />
+
+                            </FrameLayout>
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnSaveKey"
@@ -211,6 +234,16 @@
         </com.scwang.smart.refresh.layout.SmartRefreshLayout>
 
     </LinearLayout>
+
+    <!-- AI 关闭时的内容禁用遮罩：FrameLayout 覆盖层，仅覆盖内容区，不占布局空间 -->
+    <View
+        android:id="@+id/disableMask"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="?attr/actionBarSize"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/progressBar"

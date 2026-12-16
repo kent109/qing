@@ -465,4 +465,10 @@
     <string name="ai_delete_model_title">Delete model</string>
     <string name="ai_delete_model_message">Delete model \"%1$s\"?</string>
     <string name="ai_deleted">Deleted</string>
+    <string name="ai_enable">Enable AI</string>
+    <string name="ai_clear_key_title">Clear API KEY</string>
+    <string name="ai_clear_key_message">Clearing the API KEY also clears the selected model, and you will need to set it up again. Continue?</string>
+    <string name="ai_clear_key_confirm">Delete</string>
+    <string name="ai_clear_key_cancel">Cancel</string>
+    <string name="ai_toggle_key_visibility">Show or hide API key</string>
 </resources>

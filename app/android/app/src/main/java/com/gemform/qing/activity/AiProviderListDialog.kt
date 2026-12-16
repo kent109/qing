@@ -4,6 +4,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.WindowManager
 import com.gemform.qing.R
 import com.gemform.qing.adapter.AiProviderAdapter
 import com.gemform.qing.util.ScreenCornerUtil
@@ -27,6 +28,8 @@ class AiProviderListDialog(
         val dialog = BottomSheetDialog(activity, R.style.BottomSheetDialogTheme)
         val binding = DialogAiProviderListBinding.inflate(LayoutInflater.from(activity))
         dialog.setContentView(binding.root)
+        // AC31：输入法显示时打开弹窗，dialog window 默认 adjustResize 会把 BottomSheet 顶离屏幕底部
+        applySoftInputMode(dialog)
 
         binding.rvProviders.layoutManager =
             androidx.recyclerview.widget.LinearLayoutManager(activity)
@@ -49,7 +52,19 @@ class AiProviderListDialog(
             it.attributes = layoutParams
         }
 
-        // 用 GradientDrawable 替代 MaterialShapeDrawable，防止拖拽时圆角被动画化为 0
+        setupSheetAppearance(dialog)
+    }
+
+    /** 弹窗窗口不随输入法调整布局（AC31）：SOFT_INPUT_ADJUST_NOTHING 防止 BottomSheet 被输入法顶离屏幕底部 */
+    private fun applySoftInputMode(dialog: BottomSheetDialog) {
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        )
+    }
+
+    /** 用 GradientDrawable 替代 MaterialShapeDrawable，防止拖拽时圆角被动画化为 0 */
+    private fun setupSheetAppearance(dialog: BottomSheetDialog) {
         val designBottomSheet = dialog.findViewById<View>(
             com.google.android.material.R.id.design_bottom_sheet
         )

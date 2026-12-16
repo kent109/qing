@@ -1,0 +1,92 @@
+{
+  "taskId": "FEAT-20261216-01-ai-integration-ui",
+  "archivedAt": "2026-12-17T00:11:21+08:00",
+  "gitCommit": "58da1a6",
+  "sourceDoc": ".harness\\deliverables\\features\\FEAT-20261216-01-ai-integration-ui.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar",
+    "app\\frontend\\dist\\assets\\index-CiL4imLl.css",
+    "app\\frontend\\dist\\assets\\index-zLZBIoZ1.js",
+    "app\\frontend\\dist\\index.html",
+    "app\\android\\app\\build\\outputs\\apk\\debug\\Qing_debug_1.0.0.apk"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-16T13:12:39+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261216-131227.log"
+    },
+    {
+      "finishedAt": "2026-12-16T12:20:47+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261216-122030.log"
+    },
+    {
+      "finishedAt": "2026-12-15T18:44:25+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261215-184410.log"
+    }
+  ],
+  "files": [
+    "FEAT-20261216-01-ai-integration-ui.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}

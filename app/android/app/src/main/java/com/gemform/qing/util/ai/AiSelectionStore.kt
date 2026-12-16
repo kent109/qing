@@ -1,6 +1,7 @@
 package com.gemform.qing.util.ai
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.gemform.qing.util.datastore.aiDataStore
@@ -15,6 +16,7 @@ object AiSelectionStore {
 
     private val SELECTED_PROVIDER_ID = stringPreferencesKey("selected_provider_id")
     private val SELECTED_MODEL_ID = stringPreferencesKey("selected_model_id")
+    private val AI_ENABLED = booleanPreferencesKey("ai_enabled")
 
     suspend fun save(context: Context, providerId: String, modelId: String) {
         withContext(Dispatchers.IO) {
@@ -75,6 +77,30 @@ object AiSelectionStore {
                 context.applicationContext.aiDataStore.data.first()[SELECTED_MODEL_ID]
             } catch (e: Exception) {
                 null
+            }
+        }
+    }
+
+    /** AI 能力启用状态；从未设置过时默认开启 */
+    suspend fun isAiEnabled(context: Context): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                context.applicationContext.aiDataStore.data.first()[AI_ENABLED] ?: true
+            } catch (e: Exception) {
+                true
+            }
+        }
+    }
+
+    /** 持久化 AI 能力启用状态；写入失败不阻断 UI */
+    suspend fun saveAiEnabled(context: Context, enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            try {
+                context.applicationContext.aiDataStore.edit { prefs ->
+                    prefs[AI_ENABLED] = enabled
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("AiSelectionStore", "保存 AI 启用状态失败", e)
             }
         }
     }

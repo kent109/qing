@@ -33,12 +33,21 @@ class AiProviderAdapter(
 
     inner class ProviderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
 
+        private val ivLogo: android.widget.ImageView = itemView.findViewById(R.id.ivLogo)
         private val tvName: TextView = itemView.findViewById(R.id.tvProviderName)
         private val ivCheck: android.widget.ImageView =
             itemView.findViewById(R.id.ivProviderCheck)
 
         fun bind(provider: AiProvider) {
             val selected = provider.providerId == currentProviderId
+            if (provider.logoRes != 0) {
+                ivLogo.setImageResource(provider.logoRes)
+                ivLogo.contentDescription = provider.displayName
+                ivLogo.visibility = View.VISIBLE
+            } else {
+                ivLogo.setImageDrawable(null)
+                ivLogo.visibility = View.GONE
+            }
             tvName.text = provider.displayName
             val textColor = if (selected) highlightColor
             else itemView.context.getColor(R.color.onSurface)

@@ -1,5 +1,7 @@
 package com.gemform.qing.util.ai
 
+import com.gemform.qing.R
+
 /** 请求头值中的 API KEY 占位符 */
 private const val KEY_PLACEHOLDER = "<KEY>"
 
@@ -17,6 +19,8 @@ private const val MODEL_PLACEHOLDER = "{model}"
  * @param extraHeaders 附加请求头；值以 `<KEY>` 占位的会被替换为真实 API KEY
  *                  （如 Google 的 `x-goog-api-key: <KEY>`），其余为字面量
  * @param chatPath 测试连通的对话端点路径（相对 baseUrl）；`{model}` 占位替换为真实 modelId
+ * @param logoRes 该厂商在提供商列表/模型页使用的本地 logo drawable 资源 id；
+ *                0 表示无 logo，UI 侧隐藏 logo 位（不显示空白占位）
  */
 data class AiProvider(
     val providerId: String,
@@ -25,7 +29,8 @@ data class AiProvider(
     val modelPath: String?,
     val openaiCompatible: Boolean,
     val extraHeaders: Map<String, String> = emptyMap(),
-    val chatPath: String
+    val chatPath: String,
+    val logoRes: Int = 0
 ) {
     /** 模型查询完整 URL；无查询端点时返回 null */
     fun modelUrl(): String? = modelPath?.let { baseUrl + it }
@@ -67,7 +72,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.openai.com/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_openai
         ),
         AiProvider(
             providerId = PROVIDER_GOOGLE,
@@ -76,7 +82,8 @@ object AiProviderRegistry {
             modelPath = "/models",
             openaiCompatible = false,
             extraHeaders = mapOf("x-goog-api-key" to KEY_PLACEHOLDER),
-            chatPath = GOOGLE_CHAT_PATH
+            chatPath = GOOGLE_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_google
         ),
         AiProvider(
             providerId = PROVIDER_ANTHROPIC,
@@ -88,7 +95,8 @@ object AiProviderRegistry {
                 "x-api-key" to KEY_PLACEHOLDER,
                 "anthropic-version" to "2023-06-01"
             ),
-            chatPath = "/v1/messages"
+            chatPath = "/v1/messages",
+            logoRes = R.drawable.ic_ai_logo_anthropic
         ),
         AiProvider(
             providerId = PROVIDER_MOONSHOT,
@@ -96,7 +104,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.moonshot.cn/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_moonshot
         ),
         AiProvider(
             providerId = PROVIDER_ZHIPU,
@@ -104,7 +113,8 @@ object AiProviderRegistry {
             baseUrl = "https://open.bigmodel.cn/api/paas/v4",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_zhipu
         ),
         AiProvider(
             providerId = PROVIDER_MINIMAX,
@@ -112,7 +122,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.minimaxi.com/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_minimax
         ),
         AiProvider(
             providerId = PROVIDER_ALIBABA,
@@ -120,7 +131,8 @@ object AiProviderRegistry {
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_alibaba
         ),
         AiProvider(
             providerId = PROVIDER_DEEPSEEK,
@@ -128,7 +140,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.deepseek.com",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_deepseek
         ),
         AiProvider(
             providerId = PROVIDER_BYTEDANCE,
@@ -136,7 +149,8 @@ object AiProviderRegistry {
             baseUrl = "https://ark.cn-beijing.volces.com",
             modelPath = null,
             openaiCompatible = true,
-            chatPath = "/api/v3/chat/completions"
+            chatPath = "/api/v3/chat/completions",
+            logoRes = R.drawable.ic_ai_logo_bytedance
         ),
         AiProvider(
             providerId = PROVIDER_TENCENT,
@@ -144,7 +158,8 @@ object AiProviderRegistry {
             baseUrl = "https://tokenhub.tencentmaas.com/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_tencent
         ),
         AiProvider(
             providerId = PROVIDER_BAIDU,
@@ -152,7 +167,8 @@ object AiProviderRegistry {
             baseUrl = "https://qianfan.baidubce.com/v2",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_baidu
         ),
         AiProvider(
             providerId = PROVIDER_XIAOMI,
@@ -160,7 +176,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.xiaomimimo.com/v1",
             modelPath = "/models",
             openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_xiaomi
         ),
         AiProvider(
             providerId = PROVIDER_MEITUAN,
@@ -168,7 +185,8 @@ object AiProviderRegistry {
             baseUrl = "https://api.longcat.chat/openai",
             modelPath = "/v1/models",
             openaiCompatible = true,
-            chatPath = "/v1/chat/completions"
+            chatPath = "/v1/chat/completions",
+            logoRes = R.drawable.ic_ai_logo_meituan
         )
     )
 

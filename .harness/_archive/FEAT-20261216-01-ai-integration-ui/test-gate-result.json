@@ -1,0 +1,38 @@
+{
+  "overall": "passed",
+  "changedFiles": [
+    "app/android/app/src/main/java/com/gemform/qing/activity/AiIntegrationActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/activity/AiModelSelectActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/adapter/AiProviderAdapter.kt",
+    "app/android/app/src/main/java/com/gemform/qing/util/ai/AiProviderRegistry.kt",
+    "app/android/app/src/main/java/com/gemform/qing/util/ai/AiSelectionStore.kt",
+    "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+    "app/android/app/src/main/res/layout/activity_ai_model_select.xml",
+    "app/android/app/src/main/res/layout/item_ai_provider.xml",
+    "app/android/app/src/main/res/raw-en/manual.md",
+    "app/android/app/src/main/res/raw/manual.md",
+    "app/android/app/src/main/res/values-en/strings.xml",
+    "app/android/app/src/main/res/values/strings.xml"
+  ],
+  "stages": [
+    {
+      "name": "backend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "android",
+      "status": "not_applicable",
+      "reason": "变更命中该栈，但栈内尚无测试资产（testSources 为空）",
+      "exitCode": null
+    }
+  ],
+  "finishedAt": "2026-12-16T13:09:40+08:00"
+}
