@@ -2,7 +2,7 @@
 
 // OpenCode 2.x 插件 API：钩子在 setup(ctx) 内经 ctx.tool.hook 注册（V1 返回钩子表被忽略）
 
-// 度量门禁插件：代码文件编辑完成后运行 .harness/scripts/post_edit.py 检查 CODE_SPEC 度量
+// 度量门禁插件：代码文件编辑完成后运行 .harness/hooks/post_edit.py 检查 CODE_SPEC 度量
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
@@ -48,7 +48,7 @@ export default {
 
             const result = spawnSync(
                 "python",
-                [".harness/scripts/post_edit.py", filePath],
+                [".harness/hooks/post_edit.py", filePath],
                 { cwd: ROOT, encoding: "utf-8" }
             );
 
