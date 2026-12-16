@@ -307,6 +307,15 @@ After switching, the app automatically destroys and recreates the current activi
 
 **Priority:** The language set inside the app takes precedence over the system language — once you choose a language in the app, the UI always displays in that language and no longer follows system language changes.
 
+### 🤖 AI Integration
+
+Tap **AI Integration** in Settings to configure an AI provider, API KEY and model, and run a connectivity test on the selected model.
+
+- **Choose a provider:** 13 built-in providers are supported (e.g. OpenAI, Google, Anthropic). The first one is selected by default.
+- **API KEY:** Enter the KEY and tap **Save** — it is stored encrypted on this device. Tap **Clear** to delete the saved KEY and reset the selected model.
+- **Select a model:** Tap **Select model** to fetch the provider's available text models on first use (cached afterwards). Supports **search**, **single selection**, **manual add**, **refresh**, and **long-press to delete**.
+- **Connectivity test:** Tap **Test connectivity** to send a lightweight request to the selected model; the result is shown on the page.
+
 ### 📤 Share Music
 
 In the song detail dialog, tap **Share local file** to share the music file with other apps. The full-screen player top bar also has a share button that shares the current song directly.

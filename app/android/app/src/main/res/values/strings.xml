@@ -479,4 +479,44 @@
 
     <string name="perm_desc_install_packages">允许应用请求安装未知来源的 APK 文件，仅在应用内检查更新并下载新版时使用。</string>
     <string name="perm_scene_install_packages">安装从应用内下载的更新版本</string>
+
+    <!-- AI 集成 -->
+    <string name="title_ai_integration">AI 集成</string>
+    <string name="title_ai_model_select">选择模型</string>
+    <string name="ai_provider_label">AI 提供商</string>
+    <string name="ai_select_model">选择模型</string>
+    <string name="ai_select_model_none">未选择</string>
+    <string name="ai_api_key_label">API KEY</string>
+    <string name="ai_api_key_hint">请输入 API KEY</string>
+    <string name="ai_api_key_saved">API KEY 已保存</string>
+    <string name="ai_key_saved">已保存</string>
+    <string name="ai_clear">清除</string>
+    <string name="ai_key_saved_suffix">" (已保存)"</string>
+    <string name="ai_save">保存</string>
+    <string name="ai_save_success">保存成功</string>
+    <string name="ai_api_key_empty">请输入 API KEY</string>
+    <string name="ai_test_connectivity">测试连通</string>
+    <string name="ai_testing">测试中...</string>
+    <string name="ai_test_ok">模型正常</string>
+    <string name="ai_search_model_keyword">输入模型关键字</string>
+    <string name="ai_refresh">重新查询</string>
+    <string name="ai_custom_model_hint">手动添加模型名</string>
+    <string name="ai_add">添加</string>
+    <string name="ai_custom_model_empty">请输入模型名</string>
+    <string name="ai_model_added">已添加模型</string>
+    <string name="ai_no_api_key">请先保存 API KEY</string>
+    <string name="ai_no_models">未查询到可用模型</string>
+    <string name="ai_selected">已选中</string>
+    <string name="ai_integration">AI 集成</string>
+    <string name="ai_error_no_model_endpoint">该提供商不支持查询模型</string>
+    <string name="ai_error_network">网络请求失败: %1$s</string>
+    <string name="ai_error_http">HTTP 错误: %1$d</string>
+    <string name="ai_error_empty_response">返回数据为空</string>
+    <string name="ai_error_parse">解析失败: %1$s</string>
+    <string name="ai_error_save_key_first">请先保存 API KEY 并选择模型</string>
+    <string name="ai_available_models">可用的模型：</string>
+    <string name="ai_empty_models">暂无可用模型</string>
+    <string name="ai_delete_model_title">删除模型</string>
+    <string name="ai_delete_model_message">确定要删除模型「%1$s」吗？</string>
+    <string name="ai_deleted">已删除</string>
 </resources>

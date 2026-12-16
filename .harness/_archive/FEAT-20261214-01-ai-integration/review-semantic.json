@@ -1,0 +1,26 @@
+{
+  "taskId": "FEAT-20261214-01-ai-integration",
+  "round": 14,
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+      "line": 2408,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "建议复核 AC73 后半句「tvApiKeyLabel 固定高度保证拼接『(已保存)』前后标题区高度不变」的措辞：当前实现为 layout_height=\"24dp\" + maxLines=\"1\" + gravity=\"center_vertical\"，未设 minHeight。固定 24dp 已使高度恒定（满足实际意图），但 AC 字面写的是「layout_height 与 minHeight」，实现与字面措辞不完全一致。属验收标准措辞与实现的偏差，非功能缺陷，是否接受由 verifier/需求方判定。",
+      "evidence": "activity_ai_integration.xml:2402-2411 tvApiKeyLabel layout_height=24dp、maxLines=1、weight=1，无 minHeight；AC73 见需求文档「验收标准」节。"
+    },
+    {
+      "id": "R-002",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+      "line": 2408,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "tvApiKeyLabel 为 maxLines=\"1\" 且未设 ellipsize，已保存态文本为「API KEY (已保存)」/「API KEY (saved)」，在 weight=1（宽度被 btnClearKey 挤压）下存在尾部截断可能。24dp 固定高度保证标题区高度恒定不受影响，功能与视觉稳定性目标达成；截断属次要显示风险，建议 verifier 在真机/多语言下复核该文案是否完整显示。",
+      "evidence": "activity_ai_integration.xml:2402-2411（maxLines=1，无 ellipsize）；AiIntegrationActivity.kt:884-902 refreshApiKeyLabel 拼接 ai_key_saved_suffix。"
+    }
+  ],
+  "verdict": "pass",
+  "notes": "第 14 轮（反馈 1/2 = AC73，反馈 3 = AC74）核验结论：\n1. AC73 按钮垂直居中：btnSaveKey(activity_ai_integration.xml:2458-2469) 与 btnAddModel(activity_ai_model_select.xml:2602-2613) 均为 layout_height=\"match_parent\" + insetTop/Bottom=\"0dp\" + minHeight=\"0dp\"，与同排 TextInputLayout(weight=1, wrap_content) 顶底对齐，实现与 TextInputLayout 同高、垂直居中，符合 AC73 前半句；未发现高度塌陷或越界。\n2. AC73 标题区高度恒定：tvApiKeyLabel(2402-2411) 由 wrap_content 改为固定 24dp + maxLines=1，已保存/未保存切换时标题区高度不再随文案长度变化，达成 AC73 意图；字面「minHeight」措辞与实现略有出入（R-001，P2）。\n3. AC74 manual 双语章节：raw/manual.md:194-201 与 raw-en/manual.md:164-171 均新增「🤖 AI 集成 / 🤖 AI Integration」，位于「语言环境 / Language」与「分享音乐 / Share Music」之间，与设置页入口位置一致；均含 13 个提供商、API KEY 加密保存与清除、模型选择（拉取/搜索/单选/手动添加/重新查询/长按删除）、连通性测试 4 条要点，中英内容逐条对应，结构一致，无缺漏或错位。\n4. 新引入问题排查：本轮改动集中在两个布局的属性微调与两份 manual 文案，未触及 Kotlin 逻辑；btnClearKey 仍为 40dp 固定高度（未改为 match_parent），与 btnSaveKey 的 match_parent 方案不同但二者不在同一布局层级，不构成不一致缺陷；manual 章节插入位置经 patch 上下文确认未破坏既有小节结构。未发现 P0/P1。\n5. mechanical 阶段 verdict=pass、findings 为空，无重复报告项。"
+}

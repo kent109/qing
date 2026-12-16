@@ -26,3 +26,9 @@ internal val Context.lyricsDataStore by preferencesDataStore(name = "lyrics_sett
  * 顶层属性保证全进程唯一实例，避免 IllegalStateException
  */
 internal val Context.privacyDataStore by preferencesDataStore(name = "privacy_consent")
+
+/**
+ * 进程级单例 DataStore 委托：AI 集成设置（当前提供商/已选模型）
+ * 顶层属性保证全进程唯一实例，避免 IllegalStateException
+ */
+internal val Context.aiDataStore by preferencesDataStore(name = "ai_settings")

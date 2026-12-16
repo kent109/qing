@@ -4,13 +4,14 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.gemform.qing.model.AiModelEntity
 import com.gemform.qing.model.Cover
 import com.gemform.qing.model.Playlist
 import com.gemform.qing.model.PlaylistSong
 import com.gemform.qing.model.Song
 
 @Database(
-    entities = [Song::class, Playlist::class, PlaylistSong::class, Cover::class],
+    entities = [Song::class, Playlist::class, PlaylistSong::class, Cover::class, AiModelEntity::class],
     version = 1,
     exportSchema = false
 )
@@ -19,6 +20,7 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun coverDao(): CoverDao
+    abstract fun aiModelDao(): AiModelDao
 
     companion object {
         @Volatile

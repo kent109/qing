@@ -1,0 +1,29 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261214-01-ai-integration",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+      "line": 2408,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "建议复核 AC73 后半句「tvApiKeyLabel 固定高度保证拼接『(已保存)』前后标题区高度不变」的措辞：当前实现为 layout_height=\"24dp\" + maxLines=\"1\" + gravity=\"center_vertical\"，未设 minHeight。固定 24dp 已使高度恒定（满足实际意图），但 AC 字面写的是「layout_height 与 minHeight」，实现与字面措辞不完全一致。属验收标准措辞与实现的偏差，非功能缺陷，是否接受由 verifier/需求方判定。",
+      "evidence": "activity_ai_integration.xml:2402-2411 tvApiKeyLabel layout_height=24dp、maxLines=1、weight=1，无 minHeight；AC73 见需求文档「验收标准」节。"
+    },
+    {
+      "id": "R-002",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/activity_ai_integration.xml",
+      "line": 2408,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "tvApiKeyLabel 为 maxLines=\"1\" 且未设 ellipsize，已保存态文本为「API KEY (已保存)」/「API KEY (saved)」，在 weight=1（宽度被 btnClearKey 挤压）下存在尾部截断可能。24dp 固定高度保证标题区高度恒定不受影响，功能与视觉稳定性目标达成；截断属次要显示风险，建议 verifier 在真机/多语言下复核该文案是否完整显示。",
+      "evidence": "activity_ai_integration.xml:2402-2411（maxLines=1，无 ellipsize）；AiIntegrationActivity.kt:884-902 refreshApiKeyLabel 拼接 ai_key_saved_suffix。"
+    }
+  ],
+  "finishedAt": "2026-12-15T18:44:05+08:00"
+}

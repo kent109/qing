@@ -138,6 +138,9 @@ dependencies {
     // OkHttp - 网络请求
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
 
+    // EncryptedSharedPreferences - AI API KEY 加密存储
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+
     // Gson - JSON 解析
     implementation 'com.google.code.gson:gson:2.15.0'
 
