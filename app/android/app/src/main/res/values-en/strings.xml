@@ -471,4 +471,19 @@
     <string name="ai_clear_key_confirm">Delete</string>
     <string name="ai_clear_key_cancel">Cancel</string>
     <string name="ai_toggle_key_visibility">Show or hide API key</string>
+    <string name="ai_generate">AI Generate</string>
+    <string name="ai_generating">Generating</string>
+    <string name="ai_lrc_tag">AI</string>
+    <string name="ai_lrc_unknown_album">Unknown album</string>
+    <string name="ai_lrc_unknown_duration">Unknown duration</string>
+    <string name="ai_lrc_disabled">AI is disabled, turn it on in AI Integration first</string>
+    <string name="ai_lrc_no_model">No provider or model selected, set it up in AI Integration first</string>
+    <string name="ai_lrc_no_api_key">API KEY is not saved, save it in AI Integration first</string>
+    <string name="ai_lrc_empty_result">AI returned no valid lyrics</string>
+    <string name="ai_lrc_failed">Failed to generate lyrics with AI</string>
+    <string name="ai_setup_title">AI is not configured</string>
+    <string name="ai_setup_disabled_message">AI is currently turned off. Enable it in AI Integration before generating lyrics.</string>
+    <string name="ai_setup_config_message">No AI provider or model is selected. Finish the setup in AI Integration before generating lyrics.</string>
+    <string name="ai_setup_api_key_message">The current provider has no API KEY saved. Save it in AI Integration before generating lyrics.</string>
+    <string name="ai_go_to_settings">Go to settings</string>
 </resources>

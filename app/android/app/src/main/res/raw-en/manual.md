@@ -213,6 +213,8 @@ Sort applies to the full song list and within each artist/album group. The full-
 
 **Manual search:** Long-press the lyrics area at the bottom of the player page, or tap the lyrics icon in the top bar to enter the search interface. Fuzzy search is supported by artist and song title (at least one field is required). Long-press a search result to edit the content; tap to open the apply dialog — if you confirm, local lyrics are overwritten.
 
+**AI-generated lyrics (alpha):** The lyrics search screen has an **AI Generate** button. Fill in the artist and song title and AI writes lyrics with timestamps; the result is inserted at the top of the list with an "AI" corner badge. The **New lyrics** dialog on the player page also has an **AI Generate** button that fills the generated lyrics into the editor, where you can keep editing and save it manually. Before using it, enable AI and pick a provider and model with an API KEY in **Settings → AI Integration**; otherwise the app prompts you to go there.
+
 **Simplified Chinese conversion:** Auto-downloaded or edited-and-saved lyrics are automatically converted to simplified Chinese. The lyrics filename stays the same as the song filename (no traditional-to-simplified conversion on filenames).
 
 **Full-screen lyrics:** Tap the lyrics area at the bottom of the player page to enter full-screen lyrics view.

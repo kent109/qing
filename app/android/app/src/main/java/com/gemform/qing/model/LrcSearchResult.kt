@@ -18,5 +18,7 @@ data class LrcSearchResult(
     /** 同步歌词内容（LRC 格式） */
     val syncedLyrics: String,
     /** 是否已通过预览弹窗修改过内容 */
-    val isModified: Boolean = false
+    val isModified: Boolean = false,
+    /** 是否为 AI 生成的歌词（AI 结果项显示「AI生成」角标） */
+    val isAiGenerated: Boolean = false
 )

@@ -32,11 +32,13 @@ import com.gemform.qing.model.Song
 import com.gemform.qing.repository.MusicRepository
 import com.gemform.qing.service.MusicService
 import com.gemform.qing.ui.LrcPreviewDialog
+import com.gemform.qing.ui.AiSetupDialog
 import com.gemform.qing.ui.player.PlayerPagerAdapter
 import com.gemform.qing.util.DisplayUtil
 import com.gemform.qing.util.DynamicBgColorUtil
 import com.gemform.qing.util.LogWriter
 import com.gemform.qing.util.ViewUtil
+import com.gemform.qing.util.ai.AiLrcGenerator
 import com.gemform.qing.util.cover.CoverEditorHelper
 import com.gemform.qing.util.cover.ImagePicker
 import com.gemform.qing.util.datastore.lyricsDataStore
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import java.io.File
 
 class PlayerActivity : BaseActivity(), MusicManager.ConnectionCallback {
@@ -617,7 +620,13 @@ class PlayerActivity : BaseActivity(), MusicManager.ConnectionCallback {
                 onEmptySave = {
                     Toast.makeText(this@PlayerActivity, getString(R.string.lyrics_empty_not_saved), Toast.LENGTH_SHORT).show()
                 },
-                showSaveButton = false
+                showSaveButton = false,
+                // 传入歌手与歌名，弹窗内才显示「AI 生成」按钮
+                aiArtist = song.artist,
+                aiTitle = song.title,
+                onAiGenerateClicked = { requestAiLrc(song) },
+                // 弹窗关闭时取消该弹窗发起的生成请求
+                onCancelAiRequest = { cancelAiLrcRequest() }
             ).also { it.show() }
         }
 
@@ -666,6 +675,53 @@ class PlayerActivity : BaseActivity(), MusicManager.ConnectionCallback {
 
     /** 当前显示的歌词预览对话框 */
     private var lrcPreviewDialog: LrcPreviewDialog? = null
+
+    /** 进行中的 AI 歌词生成请求，页面销毁或弹窗关闭时取消 */
+    private var aiLrcCall: Call? = null
+
+    /**
+     * 弹窗内「AI 生成」：先做配置前置校验，校验通过才发起生成；
+     * 成功后把歌词正文回填到编辑区（光标置于末尾），失败 toast 提示。
+     */
+    private fun requestAiLrc(song: Song) {
+        lifecycleScope.launch {
+            val availability = AiLrcGenerator.checkAvailability(this@PlayerActivity)
+            if (availability != AiLrcGenerator.Availability.READY) {
+                AiSetupDialog.show(this@PlayerActivity, availability)
+                return@launch
+            }
+
+            lrcPreviewDialog?.setAiGenerating(true, getString(R.string.ai_generating))
+
+            aiLrcCall = AiLrcGenerator.generate(
+                this@PlayerActivity,
+                song.artist,
+                song.title,
+                { result ->
+                    // 生成成功：回填编辑区，光标置于末尾，弹窗保持打开
+                    aiLrcCall = null
+                    lrcPreviewDialog?.setAiGenerating(false)
+                    lrcPreviewDialog?.setGeneratedContent(result.lrcContent)
+                },
+                { message ->
+                    // 生成失败：toast 具体失败文案（空文案时兜底通用提示），弹窗保持打开，编辑区内容不变
+                    aiLrcCall = null
+                    lrcPreviewDialog?.setAiGenerating(false)
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        message.ifBlank { getString(R.string.ai_lrc_failed) },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+    }
+
+    /** 取消进行中的 AI 歌词生成请求（弹窗关闭或页面销毁时） */
+    private fun cancelAiLrcRequest() {
+        aiLrcCall?.cancel()
+        aiLrcCall = null
+    }
 
     /**
      * 全屏模式下长按 LrcView 时：从 Download/Qing/Lyrics 读取 .lrc 文件内容，弹出编辑预览对话框
@@ -1901,6 +1957,8 @@ class PlayerActivity : BaseActivity(), MusicManager.ConnectionCallback {
         lrcPreviewDialog = null
         // 取消所有进行中的歌词网络请求，避免回调访问已销毁的 UI
         LrcFetcher.cancelAll()
+        // 取消进行中的 AI 歌词生成请求
+        cancelAiLrcRequest()
         // 取消待处理的任务
         scrollDebounceHandler.removeCallbacksAndMessages(null)
         isHandlingSongChange = false

@@ -1,0 +1,120 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261217-02-ai-generated-lyrics",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "id": "R-014",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/item_lrc_search_result.xml",
+      "line": 82,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "【第七轮修复复核成立，P2 记录】border FrameLayout 由内层 padding 区上移为 CardView 直接子级覆盖层（match_parent/match_parent、clickable=false、无负 margin），黄框描边可贴合卡片边缘。逐项核验通过：① CardView 圆角裁剪：border 覆盖层 match_parent 与卡片等界，drawable 为 8dp 圆角 2dp 描边且 solid 透明，描边落在卡片内缘并与 cardCornerRadius=8dp 同弧，不会被卡片圆角裁掉，黄框清晰可见；② 点击/长按穿透：border clickable=false 且无监听，touch 不被消费，落到 clickable=true 的 CardView root（adapter 在 binding.root 上 setOnClickListener/setOnLongClickListener，见 adapter:98-106），无交互回退；③ 6 个 id（tvTrackName/tvArtistName/tvAlbumName/tvDuration/ivModified/aiLabel）+ border 全保留，aiLabel 仍为 CardView 直接子级（:89-95）；④ binding.border.background 引用有效（ViewBinding 按 id 生成，与层级深度无关，adapter:117/121）；⑤ 卡片 cardCornerRadius=8dp/cardElevation=2dp/margin H16dp V4dp 均未变。未新增视觉/交互回退，由人工测试作最终视觉判定。",
+      "evidence": "item_lrc_search_result.xml:82-86 border=CardView 直接子级、match_parent、clickable=false；:88-95 aiLabel 直接子级；:2-11 卡片圆角/海拔/margin 未动；adapter:98-106 监听挂 binding.root；adapter:117/121 binding.border.background 引用。本轮重写 XML 未破坏上述契约。"
+    },
+    {
+      "id": "R-012",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/drawable/bg_lrc_item_selected.xml",
+      "line": 2,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "【已修复，本轮复核成立】上一轮的 layer-list + item inset=-2dp 外扩方案（其注释声称描边落卡片外侧、几何与实际不符）本轮已改回单层 shape rectangle：transparent solid + corners 8dp + stroke 2dp @color/quality_sq，文件末尾补了换行。不再外扩、不会被 CardView 圆角裁剪；颜色 quality_sq、圆角 8dp 与卡片 cardCornerRadius=8dp 一致，符合 REQ-SRC-012 与 AC32（shape 且无 layer-list/inset、width>=2dp、quality_sq、8dp）。几何与注释现已自洽，上一轮的偏差已消除。",
+      "evidence": "bg_lrc_item_selected.xml:2-9 单层 shape、solid transparent、corners 8dp、stroke 2dp quality_sq、EOF 有换行；对照 item_lrc_search_result.xml:10 cardCornerRadius=8dp。layer-list/inset 已不存在。"
+    },
+    {
+      "id": "R-003",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/adapter/LrcSearchResultAdapter.kt",
+      "line": 86,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "「未知专辑」兜底写成对所有结果项生效（albumName.ifBlank），而非只对 AI 结果项生效。lrclib 返回空专辑名的普通项显示由「空白」变为「未知专辑」，与文档「普通结果项展示不变」轻微出入（仅空专辑名场景，不阻断）。",
+      "evidence": "LrcSearchResultAdapter.kt:86-88 `result.albumName.ifBlank { ... ai_lrc_unknown_album }`。本轮未改动该文件，未恶化。"
+    },
+    {
+      "id": "R-004",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/ui/AiSetupDialog.kt",
+      "line": 27,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "when 分支把 READY 映射为 ai_setup_config_message，宿主仅在 availability != READY 时调用，该分支实际不可达；属满足 when 穷尽性的占位映射，建议改为显式 return 或注释。",
+      "evidence": "AiSetupDialog.kt:23-28 `READY -> R.string.ai_setup_config_message`；两个调用点均先判 `!= READY`。本轮未改动，未恶化。"
+    },
+    {
+      "id": "R-005",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/util/ai/AiLrcGenerator.kt",
+      "line": 144,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "generate() 内部兜底校验的 when 分支中 READY 映射为 ai_lrc_failed，属不可达占位（进入该 when 的前提即 availability != READY），建议用提前 return 或注释消除误导性映射。",
+      "evidence": "AiLrcGenerator.kt:143-144 `Availability.READY -> R.string.ai_lrc_failed`。本轮未改动该文件，问题未恶化。"
+    },
+    {
+      "id": "R-006",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/util/ai/AiLrcGenerator.kt",
+      "line": 114,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "`providerId.isBlank()` 恒为 false（AiSelectionStore.getProviderId 缺值时回落 defaultProvider().providerId，恒非空），PROVIDER_OR_MODEL_MISSING 实际只由 modelId 决定，属过度防御性检查，不产生错误行为。",
+      "evidence": "AiLrcGenerator.kt:114 `if (providerId.isBlank() || modelId.isNullOrBlank())`。本轮未改动，未恶化。"
+    },
+    {
+      "id": "R-007",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/util/ai/AiLrcGenerator.kt",
+      "line": 226,
+      "ruleId": "DRY-VIOLATION",
+      "message": "AiLrcGenerator 完整复制了 AiChatClient 的请求构造（buildRequest/buildRequestBody 三协议分支与鉴权头），两处各自维护一份协议分支；后续新增/调整协议需同时改两处，易漏改。文档「既有实现与复用」允许仿写，故不阻断。",
+      "evidence": "AiLrcGenerator.kt:226-260 与 AiChatClient.kt 同构。本轮未改动，未恶化。"
+    },
+    {
+      "id": "R-008",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/widget/UnsupportedCornerLabel.kt",
+      "line": 21,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "类 KDoc 仍写死「文字\"不支持\"旋转 45°」，与本次把文字改为可配置（labelText / DEFAULT_LABEL_TEXT）的行为不符，建议同步注释。",
+      "evidence": "UnsupportedCornerLabel.kt:21 KDoc 与 40-46 行的 labelText 实现脱节。本轮未改动，未恶化。"
+    },
+    {
+      "id": "R-009",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/item_lrc_search_result.xml",
+      "line": 89,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "【已修复，本轮重写 XML 后复核仍成立】aiLabel 贴合 item 右上角：仍为最外层 CardView 的直接子级（layout_gravity=top|end、44dp、gone、app:labelText），与 item_song.xml 的 unsupportedLabel 范式一致。本轮把 border 移出内容区、内容区重写为独立 LinearLayout，均未改变 aiLabel 的挂载关系。",
+      "evidence": "item_lrc_search_result.xml:89-95 aiLabel 为 CardView 直接子级；对照 item_song.xml 同范式。本轮未回退。"
+    },
+    {
+      "id": "R-010",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/ui/LrcPreviewDialog.kt",
+      "line": 370,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "setAiGenerating 的 generatingLabel 形参冗余：默认值已取 context.getString(ai_generating)，唯一「生成中」调用方 PlayerActivity 传入的也是同一文案，任何调用点都不产生差异。本轮未改动，未恶化。",
+      "evidence": "LrcPreviewDialog.kt:370-381 `generatingLabel: String = context.getString(R.string.ai_generating)`；setAiGenerating(false) 走默认值。"
+    },
+    {
+      "id": "R-011",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/LrcSearchActivity.kt",
+      "line": 122,
+      "ruleId": "REQUIREMENT-DEVIATION",
+      "message": "仅填歌手、留空歌名时（REQ-SRC-002 允许只填一项）校验放行，prompt 渲染为歌名空串，插入的 AI 结果项 trackName 也为空，建议占位或更明确提示。本轮未改动该文件，未恶化。",
+      "evidence": "LrcSearchActivity.kt:122-132 仅在两者同时为空时 toast；滚顶逻辑 :139 与校验无交互。"
+    },
+    {
+      "id": "R-013",
+      "severity": "P2",
+      "file": ".harness/deliverables/features/FEAT-20261217-02-ai-generated-lyrics.md",
+      "line": 244,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "AC29 文字描述仍写 layout_marginHorizontal=\"8dp\"，但其同一条的可执行验证命令、AC31、REQ-SRC-011、需求补充第 8 点及实现均为 16dp。按退出码判据，权威的可执行验收标准一致为 16dp（与 AC31 不互斥），不存在会阻断的验收标准冲突；仅 prose 残留旧值，建议 planner 顺手改正文案以消除歧义。",
+      "evidence": "文档:244 AC29 prose=8dp，同条 python 断言='layout_marginHorizontal=\"16dp\"'；文档:246 AC31=16dp；实现 item_lrc_search_result.xml:6=16dp；activity_lrc_search.xml 按钮行 margin=16dp，左右对齐成立。",
+      "note": "文档 hygiene 观察，非本次 diff（2 个 XML）引入的代码缺陷，不阻断。"
+    }
+  ],
+  "finishedAt": "2026-12-17T20:01:54+08:00"
+}

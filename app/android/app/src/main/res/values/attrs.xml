@@ -18,6 +18,11 @@
         <attr name="aq_color" format="color" />
     </declare-styleable>
 
+    <declare-styleable name="UnsupportedCornerLabel">
+        <!-- 角标文字（缺省「不支持」） -->
+        <attr name="labelText" format="string" />
+    </declare-styleable>
+
     <!-- 弹窗面板底色（surface+主题色稀释预合成，按主题 ColorN 覆盖） -->
     <attr name="dialogPanelColor" format="color" />
     <attr name="dialogItemColor" format="color" />

@@ -19,9 +19,12 @@ import com.gemform.qing.adapter.LrcSearchResultAdapter
 import com.gemform.qing.databinding.ActivityLrcSearchBinding
 import com.gemform.qing.model.LrcSearchResult
 import com.gemform.qing.util.lyrics.LrcFetcher
+import com.gemform.qing.util.ai.AiLrcGenerator
+import com.gemform.qing.ui.AiSetupDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import java.io.File
 import com.gemform.qing.ui.LrcPreviewDialog
 
@@ -39,6 +42,9 @@ class LrcSearchActivity : BaseActivity(),
 
     /** 当前播放歌曲的音频文件路径，用于确定 .lrc 保存位置 */
     private var audioPath: String = ""
+
+    /** 进行中的 AI 生成请求，页面销毁时取消 */
+    private var aiCall: Call? = null
 
     // ===== SAF 歌词保存 =====
     // 待保存的歌词内容（授权完成后写入）
@@ -109,6 +115,23 @@ class LrcSearchActivity : BaseActivity(),
         // 搜索按钮点击
         binding.btnSearch.setOnClickListener { startSearch() }
 
+        // AI 生成歌词按钮点击
+        binding.btnAiGenerate.setOnClickListener {
+            val artist = binding.etArtist.text?.toString()?.trim() ?: ""
+            val title = binding.etTitle.text?.toString()?.trim() ?: ""
+            if (artist.isBlank() && title.isBlank()) {
+                Toast.makeText(
+                    this@LrcSearchActivity,
+                    getString(R.string.artist_and_title_required),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+            // 隐藏输入法
+            hideKeyboard()
+            requestAiLrc(artist, title)
+        }
+
         // 配置 SmartRefreshLayout 的 overscroll 效果
         binding.smartRefreshLayout.apply {
             setEnableOverScrollBounce(true)   // 回弹效果
@@ -167,6 +190,66 @@ class LrcSearchActivity : BaseActivity(),
                 }
             }
         })
+    }
+
+    /**
+     * AI 生成歌词：先做配置前置校验，校验通过才发起生成请求；
+     * 成功后结果置顶插入列表，失败 toast 提示。
+     */
+    private fun requestAiLrc(artist: String, title: String) {
+        lifecycleScope.launch {
+            val availability = AiLrcGenerator.checkAvailability(this@LrcSearchActivity)
+            if (availability != AiLrcGenerator.Availability.READY) {
+                AiSetupDialog.show(this@LrcSearchActivity, availability)
+                return@launch
+            }
+
+            // 生成中/结束时的 UI 状态切换：禁用输入框与两个按钮，按钮文案切换
+            val setGeneratingState = { generating: Boolean ->
+                binding.etArtist.isEnabled = !generating
+                binding.etTitle.isEnabled = !generating
+                binding.btnSearch.isEnabled = !generating
+                binding.btnAiGenerate.isEnabled = !generating
+                binding.btnAiGenerate.text =
+                    getString(if (generating) R.string.ai_generating else R.string.ai_generate)
+                binding.progressBar.visibility = if (generating) View.VISIBLE else View.GONE
+                // 与搜索态共用同一套双按钮着色，避免 Material 默认黑底禁用态
+                setButtonDimmed(binding.btnSearch, generating)
+                setButtonDimmed(binding.btnAiGenerate, generating)
+            }
+            setGeneratingState(true)
+
+            aiCall = AiLrcGenerator.generate(
+                this@LrcSearchActivity,
+                artist,
+                title,
+                { result ->
+                    // 生成成功：置顶插入 AI 结果（负数 id 避免与 lrclib 结果 id 冲突）
+                    setGeneratingState(false)
+                    val aiItem = LrcSearchResult(
+                        id = -System.currentTimeMillis(),
+                        trackName = title,
+                        artistName = artist,
+                        albumName = result.albumName.orEmpty(),
+                        // AI 未返回时长时以 -1.0 哨兵表示，Adapter 显示「未知时长」
+                        duration = result.durationSeconds ?: -1.0,
+                        syncedLyrics = result.lrcContent,
+                        isAiGenerated = true
+                    )
+                    val newList = adapter.currentList.toMutableList()
+                    newList.add(0, aiItem)
+                    adapter.submitList(newList)
+                    // post 一帧确保布局完成后再平滑滚顶，确保新置顶的 AI 结果项可见
+                    binding.rvResults.post { binding.rvResults.smoothScrollToPosition(0) }
+                    Log.i(TAG, "AI 生成歌词已置顶插入列表")
+                },
+                { message ->
+                    // 生成失败：恢复按钮可用态，列表保持不变
+                    setGeneratingState(false)
+                    Toast.makeText(this@LrcSearchActivity, message, Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
     }
 
     /** 当前显示的歌词预览对话框 */
@@ -307,8 +390,20 @@ class LrcSearchActivity : BaseActivity(),
         binding.etArtist.isEnabled = !searching
         binding.etTitle.isEnabled = !searching
         binding.btnSearch.isEnabled = !searching
+        // 搜索进行中同步禁用「AI 生成」按钮，避免 search/generating 两个异步状态互相踩踏
+        binding.btnAiGenerate.isEnabled = !searching
         binding.btnSearch.text = if (searching) getString(R.string.btn_searching) else getString(R.string.btn_search)
-        // 搜索中使用禁用色
+        // 两按钮统一着色：搜索中与生成中同一套禁用色，流程结束一并恢复
+        setButtonDimmed(binding.btnSearch, searching)
+        setButtonDimmed(binding.btnAiGenerate, searching)
+    }
+
+    /**
+     * 按既有搜索按钮范式统一设置按钮禁用态着色，避免 Material 默认黑底：
+     * dimmed=true 时背景取 colorPrimary 保留 RGB + alpha 0xCC、文字取 onPrimary 保留 RGB + alpha 0x99；
+     * dimmed=false 时恢复原 colorPrimary/onPrimary（alpha 0xFF）。
+     */
+    private fun setButtonDimmed(button: com.google.android.material.button.MaterialButton, dimmed: Boolean) {
         val typedValue = TypedValue()
         theme.resolveAttribute(
             com.google.android.material.R.attr.colorPrimary, typedValue, true
@@ -318,8 +413,8 @@ class LrcSearchActivity : BaseActivity(),
         } else {
             typedValue.data
         }
-        val dimmed = if (searching) (color and 0x00FFFFFF) or (0xCC shl 24) else color
-        binding.btnSearch.backgroundTintList = ColorStateList.valueOf(dimmed)
+        val background = if (dimmed) (color and 0x00FFFFFF) or (0xCC shl 24) else color
+        button.backgroundTintList = ColorStateList.valueOf(background)
 
         // 文字跟随底色做半透明"变灰"，仍保持 onPrimary 色相，不用 Material 的禁用态色
         val onPrimaryValue = TypedValue()
@@ -331,8 +426,8 @@ class LrcSearchActivity : BaseActivity(),
         } else {
             onPrimaryValue.data
         }
-        val textAlpha = if (searching) 0x99 shl 24 else 0xFF shl 24
-        binding.btnSearch.setTextColor((onPrimary and 0x00FFFFFF) or textAlpha)
+        val textAlpha = if (dimmed) 0x99 shl 24 else 0xFF shl 24
+        button.setTextColor((onPrimary and 0x00FFFFFF) or textAlpha)
     }
 
     /**
@@ -348,6 +443,9 @@ class LrcSearchActivity : BaseActivity(),
         super.onDestroy()
         // 取消所有进行中的网络请求
         LrcFetcher.cancelAll()
+        // 取消进行中的 AI 生成请求，避免回调已销毁的页面
+        aiCall?.cancel()
+        aiCall = null
     }
 }
 

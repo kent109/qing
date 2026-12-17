@@ -525,4 +525,19 @@
     <string name="ai_clear_key_confirm">删除</string>
     <string name="ai_clear_key_cancel">取消</string>
     <string name="ai_toggle_key_visibility">显示或隐藏 API KEY</string>
+    <string name="ai_generate">AI 生成</string>
+    <string name="ai_generating">正在生成</string>
+    <string name="ai_lrc_tag">AI生成</string>
+    <string name="ai_lrc_unknown_album">未知专辑</string>
+    <string name="ai_lrc_unknown_duration">未知时长</string>
+    <string name="ai_lrc_disabled">AI 能力未开启，请先在「AI 集成」中开启</string>
+    <string name="ai_lrc_no_model">未选择提供商或模型，请先在「AI 集成」中设置</string>
+    <string name="ai_lrc_no_api_key">未保存 API KEY，请先在「AI 集成」中保存</string>
+    <string name="ai_lrc_empty_result">AI 未返回有效的歌词内容</string>
+    <string name="ai_lrc_failed">AI 生成歌词失败</string>
+    <string name="ai_setup_title">AI 能力未配置</string>
+    <string name="ai_setup_disabled_message">AI 能力当前处于关闭状态，请在「AI 集成」页面开启后再生成歌词。</string>
+    <string name="ai_setup_config_message">尚未选择 AI 提供商或模型，请在「AI 集成」页面完成设置后再生成歌词。</string>
+    <string name="ai_setup_api_key_message">当前提供商尚未保存 API KEY，请在「AI 集成」页面保存后再生成歌词。</string>
+    <string name="ai_go_to_settings">去设置</string>
 </resources>

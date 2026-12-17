@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginVertical="2dp"
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginVertical="4dp"
     android:clickable="true"
     android:focusable="true"
-    android:orientation="horizontal"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp">
+    app:cardCornerRadius="8dp"
+    app:cardElevation="2dp">
 
-    <FrameLayout
-        android:id="@+id/border"
-        android:layout_width="0dp"
+    <!-- 内层内容区：卡片背景 + 收紧内边距，承载原搜索结果内容 -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:padding="8dp">
+        android:background="@color/recycler_item_bg"
+        android:orientation="vertical"
+        android:padding="6dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -36,7 +38,7 @@
                 android:id="@+id/tvArtistName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/artist_label"
@@ -47,7 +49,7 @@
                 android:id="@+id/tvAlbumName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/album_label"
@@ -58,7 +60,7 @@
                 android:id="@+id/tvDuration"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:text="00:00"
                 android:textColor="@color/onSurfaceVariant"
                 android:textSize="12sp" />
@@ -73,6 +75,23 @@
             android:contentDescription="已修改"
             android:src="@drawable/ic_modified"
             android:visibility="visible" />
-    </FrameLayout>
 
-</LinearLayout>
+    </LinearLayout>
+
+    <!-- 选中态黄框覆盖层：叠在内容区之上，match_parent 令描边四边贴合卡片边缘；clickable=false 让点击穿透到 CardView -->
+    <FrameLayout
+        android:id="@+id/border"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false" />
+
+    <!-- AI 生成结果角标：直接挂在最外层 CardView，贴合 item 顶/右边缘，默认隐藏 -->
+    <com.gemform.qing.widget.UnsupportedCornerLabel
+        android:id="@+id/aiLabel"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|end"
+        android:visibility="gone"
+        app:labelText="@string/ai_lrc_tag" />
+
+</androidx.cardview.widget.CardView>

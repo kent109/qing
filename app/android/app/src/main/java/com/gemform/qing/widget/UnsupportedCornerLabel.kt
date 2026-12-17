@@ -32,7 +32,22 @@ class UnsupportedCornerLabel @JvmOverloads constructor(
 
         /** 梯形整体向右上角偏移量占 view 边长的比例（避免长底伸入左下内容区） */
         private const val OFFSET_RATIO = 0.3f
-        private const val LABEL_TEXT = "不支持"
+
+        /** 未指定 labelText 属性时的缺省文字 */
+        private const val DEFAULT_LABEL_TEXT = "不支持"
+    }
+
+    /** 角标文字；可通过 labelText 自定义属性覆盖 */
+    private val labelText: String
+
+    init {
+        val typedArray = context.obtainStyledAttributes(attrs, R.styleable.UnsupportedCornerLabel)
+        labelText = try {
+            typedArray.getString(R.styleable.UnsupportedCornerLabel_labelText)
+                ?: DEFAULT_LABEL_TEXT
+        } finally {
+            typedArray.recycle()
+        }
     }
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -69,7 +84,7 @@ class UnsupportedCornerLabel @JvmOverloads constructor(
         val cy = (s + cut - off) / 4f
         canvas.withRotation(45f, cx, cy) {
             val baseline = cy - (textPaint.descent() + textPaint.ascent()) / 2f
-            drawText(LABEL_TEXT, cx, baseline, textPaint)
+            drawText(labelText, cx, baseline, textPaint)
         }
     }
 }

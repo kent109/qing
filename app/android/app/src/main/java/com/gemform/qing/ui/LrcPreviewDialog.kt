@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.core.graphics.drawable.toDrawable
+import com.gemform.qing.R
 import com.gemform.qing.databinding.ViewLrcPreviewBinding
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -29,7 +30,15 @@ class LrcPreviewDialog(
     private val onSave: ((String) -> Unit)? = null,
     /** 保存时内容已清空的兜底：是否生成/删除文件由宿主按场景决定（新建不落文件、编辑删文件、不给则等同取消） */
     private val onEmptySave: (() -> Unit)? = null,
-    private val showSaveButton: Boolean = true
+    private val showSaveButton: Boolean = true,
+    /** AI 生成所需的歌手名；与 aiTitle 同时非空时才显示「AI 生成」按钮 */
+    private val aiArtist: String? = null,
+    /** AI 生成所需的歌曲名 */
+    private val aiTitle: String? = null,
+    /** 点击「AI 生成」按钮时回调宿主（宿主负责前置校验与发起请求） */
+    private val onAiGenerateClicked: (() -> Unit)? = null,
+    /** 弹窗关闭时回调宿主，取消该弹窗发起的生成请求 */
+    private val onCancelAiRequest: (() -> Unit)? = null
 ) {
 
     private var dialog: AlertDialog? = null
@@ -100,6 +109,12 @@ class LrcPreviewDialog(
 
         dialog?.setOnDismissListener {
             isDismissing = false
+            // 取消路径：AI 入口弹窗关闭时复位 loading 与光标，避免残留生成中状态
+            if (binding.btnAiGenerate.visibility == View.VISIBLE) {
+                setAiGenerating(false)
+            }
+            // 弹窗关闭：取消该弹窗发起的生成请求，避免回调已关闭的 UI
+            onCancelAiRequest?.invoke()
         }
 
         dialog?.show()
@@ -125,6 +140,14 @@ class LrcPreviewDialog(
         binding.btnCancel.visibility = View.VISIBLE
         binding.btnCancel.setOnClickListener {
             dismiss()
+        }
+
+        // AI 生成按钮：仅在宿主同时提供歌手名与歌曲名时显示
+        val aiCallback = onAiGenerateClicked
+        val aiEnabled = !aiArtist.isNullOrBlank() && !aiTitle.isNullOrBlank() && aiCallback != null
+        binding.btnAiGenerate.visibility = if (aiEnabled) View.VISIBLE else View.GONE
+        binding.btnAiGenerate.setOnClickListener {
+            aiCallback?.invoke()
         }
     }
 
@@ -208,9 +231,9 @@ class LrcPreviewDialog(
     }
 
     /**
-     * 关闭动画
+     * 关闭对话框（带缩放淡出动画）
      */
-    private fun dismissWithAnimation() {
+    fun dismiss() {
         if (isDismissing) return
         isDismissing = true
 
@@ -298,7 +321,7 @@ class LrcPreviewDialog(
                 // 编辑模式下不处理滑动关闭
                 if (isEditMode || isDismissing) return false
                 if (abs(velocityY) > 800) {
-                    dismissWithAnimation()
+                    dismiss()
                     return true
                 }
                 return false
@@ -317,7 +340,7 @@ class LrcPreviewDialog(
                             (event.y - startY).toDouble()
                         ).toFloat()
                         if (offset > dismissThreshold) {
-                            dismissWithAnimation()
+                            dismiss()
                         } else {
                             resetPreviewPosition()
                         }
@@ -329,14 +352,31 @@ class LrcPreviewDialog(
         }
     }
 
+    fun isShowing(): Boolean = dialog?.isShowing == true
+
     /**
-     * 关闭对话框
+     * 回填 AI 生成的歌词正文，光标置于末尾（弹窗保持打开，用户可继续编辑后手动保存）
      */
-    fun dismiss() {
-        if (!isDismissing) {
-            dismissWithAnimation()
-        }
+    fun setGeneratedContent(text: String) {
+        binding.etLrcContent.setText(text)
+        binding.etLrcContent.setSelection(text.length)
     }
 
-    fun isShowing(): Boolean = dialog?.isShowing == true
+    /**
+     * 切换「AI 生成」按钮的生成中状态：禁用按钮并切换文案；
+     * 同时切换弹窗 loading 显隐与 etLrcContent 光标停闪/恢复（仅 AI 入口弹窗由宿主调用）。
+     * @param generatingLabel 生成中文案（由宿主提供，便于统一多语言取值）
+     */
+    fun setAiGenerating(
+        generating: Boolean,
+        generatingLabel: String = context.getString(R.string.ai_generating)
+    ) {
+        // 生成期间禁用保存，避免保存半状态内容；结束（成功/失败/取消）后恢复可用
+        binding.btnSave.isEnabled = !generating
+        binding.btnAiGenerate.isEnabled = !generating
+        binding.btnAiGenerate.text =
+            if (generating) generatingLabel else context.getString(R.string.ai_generate)
+        binding.progressBar.visibility = if (generating) View.VISIBLE else View.GONE
+        binding.etLrcContent.isCursorVisible = !generating
+    }
 }

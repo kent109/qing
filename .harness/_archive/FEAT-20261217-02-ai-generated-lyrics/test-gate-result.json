@@ -1,0 +1,41 @@
+{
+  "overall": "passed",
+  "changedFiles": [
+    "app/android/app/src/main/java/com/gemform/qing/activity/LrcSearchActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/activity/PlayerActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/adapter/LrcSearchResultAdapter.kt",
+    "app/android/app/src/main/java/com/gemform/qing/model/LrcSearchResult.kt",
+    "app/android/app/src/main/java/com/gemform/qing/ui/LrcPreviewDialog.kt",
+    "app/android/app/src/main/java/com/gemform/qing/widget/UnsupportedCornerLabel.kt",
+    "app/android/app/src/main/res/drawable/bg_lrc_item_selected.xml",
+    "app/android/app/src/main/res/layout/activity_lrc_search.xml",
+    "app/android/app/src/main/res/layout/item_lrc_search_result.xml",
+    "app/android/app/src/main/res/layout/view_lrc_preview.xml",
+    "app/android/app/src/main/res/raw-en/manual.md",
+    "app/android/app/src/main/res/raw/manual.md",
+    "app/android/app/src/main/res/values-en/strings.xml",
+    "app/android/app/src/main/res/values/attrs.xml",
+    "app/android/app/src/main/res/values/strings.xml"
+  ],
+  "stages": [
+    {
+      "name": "backend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "android",
+      "status": "not_applicable",
+      "reason": "变更命中该栈，但栈内尚无测试资产（testSources 为空）",
+      "exitCode": null
+    }
+  ],
+  "finishedAt": "2026-12-17T19:59:30+08:00"
+}

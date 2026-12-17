@@ -19,69 +19,101 @@
         android:layout_marginBottom="8dp"
         android:background="@drawable/drag_handle" />
 
-    <!-- 歌词内容（可滚动、无滚动条）；fillViewport 让内容不足一屏时 EditText 撑满整个区域，
-         空白处长按粘贴才有点击热区，内容超出时照常滚动 -->
-    <ScrollView
-        android:id="@+id/scrollContent"
+    <!-- 歌词区 + 底部按钮区：FrameLayout 覆盖层容器，loading 居中覆盖歌词、不占用按钮区布局 -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:overScrollMode="never"
-        android:scrollbars="none">
+        android:layout_weight="1">
 
-        <EditText
-            android:id="@+id/etLrcContent"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:autofillHints="@null"
-            android:background="@null"
-            android:cursorVisible="false"
-            android:enabled="false"
-            android:gravity="top|start"
-            android:inputType="textMultiLine"
-            android:lineSpacingMultiplier="1.4"
-            android:textColor="@color/onSurface"
-            android:textIsSelectable="false"
-            android:textSize="14sp"
-            tools:ignore="LabelFor" />
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-    </ScrollView>
+            <!-- 歌词内容（可滚动、无滚动条）；fillViewport 让内容不足一屏时 EditText 撑满整个区域，
+                 空白处长按粘贴才有点击热区，内容超出时照常滚动 -->
+            <ScrollView
+                android:id="@+id/scrollContent"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none">
 
-    <!-- 底部按钮区域 -->
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal|bottom"
-        android:gravity="center"
-        android:orientation="horizontal">
+                <EditText
+                    android:id="@+id/etLrcContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:autofillHints="@null"
+                    android:background="@null"
+                    android:cursorVisible="false"
+                    android:enabled="false"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingMultiplier="1.4"
+                    android:textColor="@color/onSurface"
+                    android:textIsSelectable="false"
+                    android:textSize="14sp"
+                    tools:ignore="LabelFor" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnEdit"
-            style="@style/Widget.Material3.Button.TextButton"
+            </ScrollView>
+
+            <!-- 底部按钮区域 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal|bottom"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEdit"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/edit"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAiGenerate"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ai_generate"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSave"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/save_label"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancel"
+                    style="@style/Widget.Qing.Button.TextButton.Secondary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/cancel"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- AI 生成 loading：覆盖层正中央，缺省隐藏；仅 AI 生成期间显示 -->
+        <ProgressBar
+            android:id="@+id/progressBar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/edit"
-            android:textSize="16sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSave"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/save_label"
-            android:textSize="16sp"
+            android:layout_gravity="center"
             android:visibility="gone" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCancel"
-            style="@style/Widget.Qing.Button.TextButton.Secondary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/cancel"
-            android:textSize="16sp"
-            android:visibility="gone" />
-
-    </LinearLayout>
+    </FrameLayout>
 
 </LinearLayout>

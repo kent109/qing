@@ -80,11 +80,20 @@ class LrcSearchResultAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(result: LrcSearchResult) {
+            val context = binding.root.context
             binding.tvTrackName.text = result.trackName
             binding.tvArtistName.text = result.artistName
-            binding.tvAlbumName.text = result.albumName
-            binding.tvDuration.text = formatDuration(result.duration)
+            binding.tvAlbumName.text = result.albumName.ifBlank {
+                context.getString(R.string.ai_lrc_unknown_album)
+            }
+            binding.tvDuration.text = if (result.duration < 0) {
+                context.getString(R.string.ai_lrc_unknown_duration)
+            } else {
+                formatDuration(result.duration)
+            }
             binding.ivModified.visibility = if (result.isModified) View.VISIBLE else View.GONE
+            // AI 生成结果显示角标，普通搜索结果隐藏
+            binding.aiLabel.visibility = if (result.isAiGenerated) View.VISIBLE else View.GONE
             updateSelectionBackground(result)
             binding.root.setOnClickListener {
                 setSelectedId(result.id)
