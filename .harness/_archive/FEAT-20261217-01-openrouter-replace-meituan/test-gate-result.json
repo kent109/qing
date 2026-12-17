@@ -1,0 +1,31 @@
+{
+  "overall": "passed",
+  "changedFiles": [
+    "app/android/app/src/main/java/com/gemform/qing/activity/AiIntegrationActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/activity/AiModelSelectActivity.kt",
+    "app/android/app/src/main/java/com/gemform/qing/util/ai/AiProviderRegistry.kt",
+    "app/android/app/src/main/res/drawable/ic_ai_logo_meituan.xml",
+    "app/android/app/src/main/res/layout/item_ai_setting_row.xml"
+  ],
+  "stages": [
+    {
+      "name": "backend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "frontend",
+      "status": "not_applicable",
+      "reason": "变更未命中 changeRoots",
+      "exitCode": null
+    },
+    {
+      "name": "android",
+      "status": "not_applicable",
+      "reason": "变更命中该栈，但栈内尚无测试资产（testSources 为空）",
+      "exitCode": null
+    }
+  ],
+  "finishedAt": "2026-12-17T11:48:50+08:00"
+}

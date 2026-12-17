@@ -1,0 +1,92 @@
+{
+  "taskId": "FEAT-20261217-01-openrouter-replace-meituan",
+  "archivedAt": "2026-12-17T11:48:56+08:00",
+  "gitCommit": "1ee9e8c",
+  "sourceDoc": ".harness\\deliverables\\features\\FEAT-20261217-01-openrouter-replace-meituan.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar",
+    "app\\frontend\\dist\\assets\\index-CiL4imLl.css",
+    "app\\frontend\\dist\\assets\\index-zLZBIoZ1.js",
+    "app\\frontend\\dist\\index.html",
+    "app\\android\\app\\build\\outputs\\apk\\debug\\Qing_debug_1.0.0.apk"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-17T10:55:34+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261217-105525.log"
+    },
+    {
+      "finishedAt": "2026-12-17T10:55:24+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261217-105456.log"
+    },
+    {
+      "finishedAt": "2026-12-16T13:12:39+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "frontend",
+          "status": "passed",
+          "exitCode": 0
+        },
+        {
+          "name": "android",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261216-131227.log"
+    }
+  ],
+  "files": [
+    "FEAT-20261217-01-openrouter-replace-meituan.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261217-01-openrouter-replace-meituan",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/android/app/src/main/res/layout/item_ai_setting_row.xml",
+      "line": 17,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "tvLabel 为 layout_width=wrap_content，其上的 android:ellipsize=\"end\"（配合 maxLines=1）在 wrap_content 下不会生效；若未来出现较长的标签文案，标签会先占满剩余宽度并挤压右侧 tvValue 与 ivChevron。当前标签均为短固定文案（ai_provider_label / ai_select_model），不构成阻断，且 wrap_content 为 AC11 明确要求的约束，此处仅建议追加 android:maxWidth 作为防御。",
+      "evidence": "item_ai_setting_row.xml:14-21（tvLabel: layout_width=wrap_content, ellipsize=end, maxLines=1）；标签文本来源 AiIntegrationActivity.kt:139/144 为固定资源字符串。"
+    }
+  ],
+  "finishedAt": "2026-12-17T11:48:50+08:00"
+}

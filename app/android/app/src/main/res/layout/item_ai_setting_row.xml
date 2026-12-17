@@ -12,21 +12,24 @@
 
     <TextView
         android:id="@+id/tvLabel"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
+        android:ellipsize="end"
         android:gravity="center_vertical"
+        android:maxLines="1"
         android:textColor="@color/onSurface"
         android:textSize="16sp" />
 
     <TextView
         android:id="@+id/tvValue"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
         android:layout_marginEnd="4dp"
+        android:layout_weight="1"
         android:alpha="0.6"
-        android:gravity="center_vertical"
         android:ellipsize="end"
+        android:gravity="end|center_vertical"
         android:maxLines="1"
         android:textColor="@color/onSurfaceVariant"
         android:textSize="14sp" />

@@ -60,7 +60,7 @@ object AiProviderRegistry {
     const val PROVIDER_TENCENT = "tencent"
     const val PROVIDER_BAIDU = "baidu"
     const val PROVIDER_XIAOMI = "xiaomi"
-    const val PROVIDER_MEITUAN = "meituan"
+    const val PROVIDER_OPENROUTER = "openrouter"
 
     private const val OPENAI_CHAT_PATH = "/chat/completions"
     private const val GOOGLE_CHAT_PATH = "/models/{model}:generateContent"
@@ -180,13 +180,13 @@ object AiProviderRegistry {
             logoRes = R.drawable.ic_ai_logo_xiaomi
         ),
         AiProvider(
-            providerId = PROVIDER_MEITUAN,
-            displayName = "Meituan (美团)",
-            baseUrl = "https://api.longcat.chat/openai",
-            modelPath = "/v1/models",
+            providerId = PROVIDER_OPENROUTER,
+            displayName = "OpenRouter",
+            baseUrl = "https://openrouter.ai/api/v1",
+            modelPath = "/models/user",
             openaiCompatible = true,
-            chatPath = "/v1/chat/completions",
-            logoRes = R.drawable.ic_ai_logo_meituan
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_openrouter
         )
     )
 

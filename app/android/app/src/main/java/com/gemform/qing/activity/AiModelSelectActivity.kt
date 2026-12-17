@@ -63,6 +63,9 @@ class AiModelSelectActivity : BaseActivity() {
     private var queryJob: Job? = null
     private var fetchCall: Call? = null
 
+    /** 待置顶标志：新增模型成功后置位，在 Room Flow collect 提交列表后消费（滚动对齐数据刷新，AC27） */
+    private var pendingScrollToTop = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityAiModelSelectBinding.inflate(layoutInflater)
@@ -100,8 +103,8 @@ class AiModelSelectActivity : BaseActivity() {
                         getString(R.string.ai_model_added),
                         Toast.LENGTH_SHORT
                     ).show()
-                    // 滚动到列表顶部，确保置顶的新增自定义模型可见
-                    binding.rvModels.smoothScrollToPosition(0)
+                    // 置顶标志位：滚动延迟到 Room Flow collect 提交列表后执行，避免被 adapter 更新打断
+                    pendingScrollToTop = true
                 }
             }
         }
@@ -196,6 +199,11 @@ class AiModelSelectActivity : BaseActivity() {
                     } else {
                         binding.tvAvailableTitle.visibility = View.VISIBLE
                         binding.tvEmptyModels.visibility = View.GONE
+                    }
+                    if (pendingScrollToTop) {
+                        pendingScrollToTop = false
+                        // post 一帧确保布局完成后再平滑滚顶（新增自定义模型置顶可见）
+                        binding.rvModels.post { binding.rvModels.smoothScrollToPosition(0) }
                     }
                 }
         }

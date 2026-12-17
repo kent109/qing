@@ -321,9 +321,9 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     private fun refreshUi() {
+        // 名称显示依赖布局自动省略（tvValue 0dp+weight=1+ellipsize=end），不做手动截断（AC10）
         binding.itemProvider.tvValue.text = provider.displayName
-        binding.itemModel.tvValue.text = selectedModelId
-            ?: getString(R.string.ai_select_model_none)
+        binding.itemModel.tvValue.text = selectedModelId ?: getString(R.string.ai_select_model_none)
         val savedKey = AiApiKeyStore.read(this, provider.providerId)
         val hasKey = !savedKey.isNullOrBlank()
         refreshApiKeyLabel()
