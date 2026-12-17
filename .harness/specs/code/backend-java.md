@@ -4,6 +4,15 @@
 > 标注【强制】的条目由 `review_gate.py` mechanical 阶段确定性检查（规则 ID 见括号）；
 > 其余条目由 reviewer 语义审查参照执行。
 
+## 0. 代码组织与包结构（新需求开工前必读）
+
+根包 `com.gemform.qing`，按 Spring 分层分包（现状：业务类自 `web/` 起，随增长补齐其余层）：
+
+- 分层归属：HTTP 入口 → `web/`（先例）；业务逻辑 → `service/`；数据访问 → `repository/`；持久化实体 → `entity/`；出参/入参对象 → `dto/`；领域模型 → `model/`。
+- 【强制】依赖方向单向：`web → service → repository`，禁止反向或跨层（Controller 不得直接注入 Repository）。
+- 【强制】新文件先找既有层归属（动手前 Glob 同类实现）；创建新包必须在需求文档"范围"章节声明。
+- 包名全小写单数；一个包内类职责同质。
+
 ## 1. 并发与线程
 
 - 【强制】禁止使用 `Executors.newFixedThreadPool` / `newSingleThreadExecutor` / `newCachedThreadPool` / `newScheduledThreadPool` 创建线程池（CONCURRENCY-EXECUTORS）。必须显式 `new ThreadPoolExecutor(...)` 七参数构造，明确 corePoolSize / maximumPoolSize / keepAliveTime / workQueue / RejectedExecutionHandler。
@@ -43,3 +52,19 @@
 
 - `app/backend/` 不得导入 `app/frontend/` 任何模块。
 - domain 层不导入 infrastructure / 框架特定模块。
+
+## 7. 数据库规约（蓝本：阿里手册数据库章节，适配 PostgreSQL）
+
+- 表名/字段名全小写下划线（`user_profile`），禁用数据库保留字；布尔字段 `is_xxx` 命名，状态类字段 `status` 并在注释中枚举取值。
+- 每表必备主键 `id` 与时间字段 `created_at` / `updated_at`（由 JPA 审计或实体基类统一填充，不散在各 Service 手写）。
+- 唯一约束必须建唯一索引（`uk_<表缩写>_<字段>`），普通索引 `idx_<表缩写>_<字段>`；索引命名含字段缩写便于排查。
+- 分页查询必须显式排序字段，不允许依赖默认顺序；`@Query` 写 JPQL/SQL 时注明意图，禁止 `SELECT *` 式全列拉取。
+- 多表关联超过 3 个表时禁止用一条大 SQL 硬 join——拆 Repository 查询 + 内存组装，或引入视图（需在需求文档声明）。
+
+## 8. 单元测试规约（JUnit 5）
+
+- 测试类与被测类同包，命名 `XxxTest`；方法名表达"场景_期望"（`findAll_whenEmpty_returnsEmptyList`）。
+- 一个测试方法只验证一个行为，结构 given / when / then 三段分明。
+- 断言用 AssertJ（`assertThat`），禁止 `assertTrue(x.equals(y))` 这类失败信息为空的弱断言。
+- 单元测试不依赖真实数据库/网络：Service 层 Mock 依赖（Mockito），Repository 层用 `@DataJpaTest`，全上下文用 `@SpringBootTest` 并注明必要性。
+- 测试代码与生产代码适用同一份度量门禁，不为凑指标写空壳测试。

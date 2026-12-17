@@ -4,6 +4,18 @@
 > 写代码前先看同类文件（既有 Activity / 布局 / drawable），能复用必须复用。
 > 标注【强制】的条目由 `review_gate.py` mechanical 阶段确定性检查；其余由 reviewer 语义审查参照执行。
 
+## 0. 代码组织与包结构（新需求开工前必读）
+
+本项目包结构按**类型 + 功能域**混合组织，既有顶层包（`com.gemform.qing` 下）：
+`activity`（UI 壳）、`ui`（通用/页面子组件，如 ui/player）、`adapter`、`viewmodel`、`model`、
+`repository` + `database`（数据访问）、`service`、`manager`、`playback` / `equalizer` / `widget`
+（独立域）、`util`（工具，按域建子包：ai / cover / datastore / diag / event / lang / lyrics / sort / compat）。
+
+- 【强制】新文件**先找既有包归属**：动手前 Glob 同类实现，放进同类文件所在的包；禁止把新类堆在根包。
+- 【强制】创建**新包/新顶层目录**必须在需求文档"范围"章节声明——理由是明确的功能域（如 AI 能力 → `util/ai`），不允许"随手新建"。
+- 归属判定顺序：独立子系统 → 顶层域包（先例 `playback`/`equalizer`）；工具能力 → `util/<域>` 子包（先例 `util/ai`）；UI 壳 → `activity/`；可复用视图 → `ui/`；数据访问 → `repository/`（持久化实体配套 `database/`）。
+- 包名全小写单数、按功能域命名；一个包内的类职责同质，发现包内混杂两种职责时先与用户确认再重组。
+
 ## 1. Kotlin 惯用
 
 - `val` 优先于 `var`；不可变集合优先（`listOf` / `mapOf`）。
