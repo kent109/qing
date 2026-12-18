@@ -1,5 +1,6 @@
 package com.gemform.qing.activity
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -65,6 +66,9 @@ class AiModelSelectActivity : BaseActivity() {
     private var allModels: List<AiModelEntity> = emptyList()
     private var queryJob: Job? = null
     private var fetchCall: Call? = null
+
+    /** 重新查询 loading 期间禁止列表触摸（isEnabled 对 RecyclerView 滑动无效，需触摸消费） */
+    private var listTouchBlocked = false
 
     /** 30s 看门狗：查询回调丢失时强制恢复虚线以下区域并取消请求（REQ-LOAD-002） */
     private val fetchWatchdog = Runnable {
@@ -155,6 +159,10 @@ class AiModelSelectActivity : BaseActivity() {
         adapter.updateSelectedModelId(selectedModelId)
         binding.rvModels.layoutManager = LinearLayoutManager(this)
         binding.rvModels.adapter = adapter
+        // 重新查询 loading 期间消费列表全部触摸，禁止滑动与 item 点击/长按；非 loading 返回 false 走正常处理。
+        // RecyclerView.onTouchEvent 不检查 isEnabled，isEnabled=false 禁不了滑动，必须触摸消费
+        @SuppressLint("ClickableViewAccessibility")
+        binding.rvModels.setOnTouchListener { _, _ -> listTouchBlocked }
     }
 
     /** 搜索框：实时过滤本地列表，不触发重新查询 */
@@ -231,6 +239,7 @@ class AiModelSelectActivity : BaseActivity() {
      * 输入框 hint 与「可用的模型」「暂无可用模型」文字颜色随 enabled 同步切换（REQ-LOAD-001）
      */
     private fun setBelowDashEnabled(enabled: Boolean) {
+        listTouchBlocked = !enabled
         val alpha = if (enabled) 1f else 0.4f
         listOf<View>(
             binding.searchView,
