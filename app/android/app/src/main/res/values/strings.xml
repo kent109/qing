@@ -488,6 +488,9 @@
     <string name="ai_select_model_none">未选择</string>
     <string name="ai_api_key_label">API KEY</string>
     <string name="ai_api_key_hint">请输入 API KEY</string>
+    <string name="ai_api_key_tip_content">API KEY 加密存储在应用数据，仅限于用户个人使用，本应用不会收集和上传，参考%1$s</string>
+    <string name="ai_api_key_tip_link_label">《隐私政策》</string>
+    <string name="ai_api_key_tip_learned">了解</string>
     <string name="ai_api_key_saved">API KEY 已保存</string>
     <string name="ai_key_saved">已保存</string>
     <string name="ai_clear">清除</string>

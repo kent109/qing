@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 气泡背景使用需求方提供的 drawable/bg_bubble.xml（矢量 layer-list，灰底 #FFBDBDBD 配深色文字，尖嘴中心距左 52dp）；宽度由 PopupWindow 构造参数（屏幕宽 2/3）决定，根与正文 match_parent -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bubble"
+    android:elevation="8dp"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="2dp">
+
+    <TextView
+        android:id="@+id/tvApiKeyTipContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:lineSpacingExtra="0dp"
+        android:lineSpacingMultiplier="0.9"
+        android:textColor="#FF212121"
+        android:textSize="13sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnApiKeyTipGotIt"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:paddingStart="8dp"
+        android:paddingTop="0dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="0dp"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_gravity="end"
+        android:layout_marginTop="2dp"
+        android:minWidth="64dp"
+        android:text="@string/ai_api_key_tip_learned"
+        android:textColor="@color/green_500"
+        android:textSize="13sp" />
+
+</LinearLayout>

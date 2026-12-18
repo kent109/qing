@@ -1,0 +1,20 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261218-01-ai-integration-ui-polish",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "id": "R-1701",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiModelSelectActivity.kt",
+      "line": 248,
+      "ruleId": "NESTED-ALPHA-DOUBLE-DIM",
+      "message": "非阻断（本轮修复的次要副作用）：etCustomModel 既在 setBelowDashEnabled 的 listOf 中被置 alpha=0.4f(:238)，又作为 tilCustomModel 的子 View 随 :248 binding.tilCustomModel.alpha=alpha 再次乘算，禁用态实际 alpha≈0.16（第 16 轮 parent 恒 null 时 TIL.alpha 从未执行，实际为 0.4）。视觉上比同级控件更灰，但 requirement 的「置灰+不可用」核心意图与 hint 变淡均成立，人工测试可见即可，不阻断。若要与同级一致可从 listOf 移除 etCustomModel 或不再单独设 TIL.alpha。",
+      "evidence": "见 AiModelSelectActivity.kt:235-248（listOf 含 binding.etCustomModel；随后单独 tilCustomModel.alpha=alpha），布局 activity_ai_model_select.xml:101-121 确认 etCustomModel 嵌套于 tilCustomModel。"
+    }
+  ],
+  "finishedAt": "2026-12-18T19:10:12+08:00"
+}

@@ -1,10 +1,13 @@
 package com.gemform.qing.activity
 
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -63,6 +66,13 @@ class AiModelSelectActivity : BaseActivity() {
     private var queryJob: Job? = null
     private var fetchCall: Call? = null
 
+    /** 30s 看门狗：查询回调丢失时强制恢复虚线以下区域并取消请求（REQ-LOAD-002） */
+    private val fetchWatchdog = Runnable {
+        fetchCall?.cancel()
+        setBelowDashEnabled(true)
+        binding.progressBar.visibility = View.GONE
+    }
+
     /** 待置顶标志：新增模型成功后置位，在 Room Flow collect 提交列表后消费（滚动对齐数据刷新，AC27） */
     private var pendingScrollToTop = false
 
@@ -75,7 +85,8 @@ class AiModelSelectActivity : BaseActivity() {
             ?: AiProviderRegistry.defaultProvider().providerId
         selectedModelId = intent.getStringExtra(EXTRA_SELECTED_MODEL_ID)
 
-        binding.titleBar.setOnBackClickListener { finish() }
+        binding.titleBar.setOnBackClickListener { if (!binding.searchView.isIconified) exitSearchMode() else finish() }
+        setupBackPressHandler()
 
         val provider = AiProviderRegistry.byId(providerId) ?: return
         setupProviderHeader(provider)
@@ -84,8 +95,8 @@ class AiModelSelectActivity : BaseActivity() {
 
         binding.etCustomModel.filters = arrayOf(asciiModelNameFilter)
         binding.btnAddModel.setOnClickListener {
-            binding.searchView.setQuery("", false)
-            binding.searchView.isIconified = true
+            binding.etCustomModel.clearFocus(); hideKeyboard(binding.etCustomModel)
+            exitSearchMode()
             val name = binding.etCustomModel.text?.toString().orEmpty()
             if (name.isEmpty()) {
                 Toast.makeText(this, getString(R.string.ai_custom_model_empty), Toast.LENGTH_SHORT)
@@ -109,15 +120,12 @@ class AiModelSelectActivity : BaseActivity() {
             }
         }
         binding.etCustomModel.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) {
-                binding.searchView.setQuery("", false)
-                binding.searchView.isIconified = true
-            }
+            if (hasFocus) exitSearchMode()
         }
 
         binding.btnRefresh.setOnClickListener {
-            binding.searchView.setQuery("", false)
-            binding.searchView.isIconified = true
+            binding.etCustomModel.clearFocus(); hideKeyboard(binding.etCustomModel)
+            exitSearchMode()
             fetchModels(showLoading = true)
         }
 
@@ -151,8 +159,7 @@ class AiModelSelectActivity : BaseActivity() {
 
     /** 搜索框：实时过滤本地列表，不触发重新查询 */
     private fun setupSearch() {
-        binding.searchView.setQuery("", false)
-        binding.searchView.isIconified = true
+        exitSearchMode()
         binding.searchView.queryHint = getString(R.string.ai_search_model_keyword)
         val searchAutoComplete = binding.searchView.findViewById<android.widget.AutoCompleteTextView>(
             androidx.appcompat.R.id.search_src_text
@@ -218,6 +225,40 @@ class AiModelSelectActivity : BaseActivity() {
         }
     }
 
+    /**
+     * 虚线 vDashDivider 以下区域启用/禁用：仿 AiIntegrationActivity.applyAiEnabledState
+     * （isEnabled + alpha=0.4f 置灰），覆盖搜索框/重新查询/手动添加/两个标签/模型列表，
+     * 输入框 hint 与「可用的模型」「暂无可用模型」文字颜色随 enabled 同步切换（REQ-LOAD-001）
+     */
+    private fun setBelowDashEnabled(enabled: Boolean) {
+        val alpha = if (enabled) 1f else 0.4f
+        listOf<View>(
+            binding.searchView,
+            binding.btnRefresh,
+            binding.etCustomModel,
+            binding.btnAddModel,
+            binding.tvAvailableTitle,
+            binding.tvEmptyModels,
+            binding.smartRefreshLayout
+        ).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+        binding.tilCustomModel.isEnabled = enabled
+        binding.tilCustomModel.alpha = alpha
+        applyBelowDashTextColor(enabled)
+    }
+
+    /** 虚线以下文字颜色：禁用切专用不可用色 ai_disabled_text、恢复 onSurfaceVariant（REQ-LOAD-001 第 16 轮） */
+    private fun applyBelowDashTextColor(enabled: Boolean) {
+        val color = getColor(if (enabled) R.color.onSurfaceVariant else R.color.ai_disabled_text)
+        binding.etCustomModel.setHintTextColor(color)
+        binding.tilCustomModel.hintTextColor = ColorStateList.valueOf(color)
+        binding.tilCustomModel.defaultHintTextColor = ColorStateList.valueOf(color)
+        binding.tvAvailableTitle.setTextColor(color)
+        binding.tvEmptyModels.setTextColor(color)
+    }
+
     private fun fetchModels(showLoading: Boolean) {
         val provider = AiProviderRegistry.byId(providerId) ?: return
         val apiKey = AiApiKeyStore.read(this, providerId)
@@ -227,32 +268,26 @@ class AiModelSelectActivity : BaseActivity() {
         }
         if (showLoading) {
             binding.progressBar.visibility = View.VISIBLE
+            setBelowDashEnabled(false)
+            binding.root.removeCallbacks(fetchWatchdog)
+            binding.root.postDelayed(fetchWatchdog, 30_000)
         }
         fetchCall = AiModelRepository.fetchModels(this, provider, apiKey,
             object : AiModelRepository.ModelCallback {
                 override fun onSuccess(models: List<AiModelEntity>) {
                     runOnUiThread {
                         binding.progressBar.visibility = View.GONE
+                        setBelowDashEnabled(true); binding.root.removeCallbacks(fetchWatchdog)
                         if (models.isEmpty()) {
-                            Toast.makeText(
-                                this@AiModelSelectActivity,
-                                getString(R.string.ai_no_models),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            Toast.makeText(this@AiModelSelectActivity, getString(R.string.ai_no_models), Toast.LENGTH_SHORT).show()
                             return@runOnUiThread
                         }
                         lifecycleScope.launch {
-                            val hasCache = AiModelRepository.hasCache(
-                                this@AiModelSelectActivity, providerId
-                            )
+                            val hasCache = AiModelRepository.hasCache(this@AiModelSelectActivity, providerId)
                             if (hasCache) {
-                                AiModelRepository.refreshCache(
-                                    this@AiModelSelectActivity, providerId, models
-                                )
+                                AiModelRepository.refreshCache(this@AiModelSelectActivity, providerId, models)
                             } else {
-                                AiModelRepository.saveCache(
-                                    this@AiModelSelectActivity, providerId, models
-                                )
+                                AiModelRepository.saveCache(this@AiModelSelectActivity, providerId, models)
                             }
                         }
                     }
@@ -261,8 +296,8 @@ class AiModelSelectActivity : BaseActivity() {
                 override fun onFailure(message: String) {
                     runOnUiThread {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(this@AiModelSelectActivity, message, Toast.LENGTH_SHORT)
-                            .show()
+                        setBelowDashEnabled(true); binding.root.removeCallbacks(fetchWatchdog)
+                        Toast.makeText(this@AiModelSelectActivity, message, Toast.LENGTH_SHORT).show()
                     }
                 }
             })
@@ -313,13 +348,36 @@ class AiModelSelectActivity : BaseActivity() {
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
+        exitSearchMode()
+    }
+
+    /** 搜索态先清空查询并收起搜索框，不结束 Activity */
+    private fun exitSearchMode() {
         binding.searchView.setQuery("", false)
         binding.searchView.isIconified = true
     }
 
+    /** 系统返回键：搜索态先退出搜索，收起态才结束页面（仿 MainActivity） */
+    private fun setupBackPressHandler() {
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (!binding.searchView.isIconified) exitSearchMode() else finish()
+                }
+            })
+    }
+
     override fun onDestroy() {
+        binding.root.removeCallbacks(fetchWatchdog)
         fetchCall?.cancel()
         queryJob?.cancel()
         super.onDestroy()
     }
+}
+
+/** 隐藏输入法：沿用项目 InputMethodManager 范式（见 LrcSearchActivity / FeedbackActivity） */
+private fun Context.hideKeyboard(view: View) {
+    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+    imm?.hideSoftInputFromWindow(view.windowToken, 0)
 }

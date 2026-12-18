@@ -8,9 +8,16 @@ import android.os.Bundle
 import android.text.InputFilter
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.method.LinkMovementMethod
 import android.text.method.PasswordTransformationMethod
-import android.text.style.ForegroundColorSpan
+import android.text.style.ClickableSpan
+import android.text.style.StyleSpan
 import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +46,7 @@ class AiIntegrationActivity : BaseActivity() {
     private var selectedModelId: String? = null
     private var testCall: Call? = null
     private var currentAiEnabled: Boolean = true
+    private var apiKeyTipPopup: PopupWindow? = null
 
     /** API KEY 输入过滤器：仅允许 ASCII 可打印字符（0x20-0x7E），拒绝中文及其他非 ASCII 输入 */
     private val asciiPrintableFilter = InputFilter { source, _, _, _, _, _ ->
@@ -69,12 +77,8 @@ class AiIntegrationActivity : BaseActivity() {
         setContentView(binding.root)
 
         binding.titleBar.setOnBackClickListener { finish() }
-        setupProviderRow()
-        setupModelRow()
-        setupSaveKey()
-        setupKeyVisibilityToggle()
-        setupTest()
-        setupAiEnableSwitch()
+        setupProviderRow(); setupModelRow(); setupSaveKey(); setupApiKeyTip()
+        setupKeyVisibilityToggle(); setupTest(); setupAiEnableSwitch()
         restoreState()
     }
 
@@ -90,21 +94,15 @@ class AiIntegrationActivity : BaseActivity() {
         if (enabled) {
             binding.disableMask.visibility = View.GONE
             binding.smartRefreshLayout.alpha = 1f
-            binding.itemProvider.root.isEnabled = true
-            binding.itemModel.root.isEnabled = true
-            binding.btnSaveKey.isEnabled = true
-            binding.btnClearKey.isEnabled = true
-            binding.etApiKey.isEnabled = true
-            binding.etApiKey.isCursorVisible = true
+            binding.itemProvider.root.isEnabled = true; binding.itemModel.root.isEnabled = true
+            binding.btnSaveKey.isEnabled = true; binding.btnClearKey.isEnabled = true
+            binding.etApiKey.isEnabled = true; binding.etApiKey.isCursorVisible = true
         } else {
             binding.disableMask.visibility = View.VISIBLE
             binding.smartRefreshLayout.alpha = 0.4f
-            binding.itemProvider.root.isEnabled = false
-            binding.itemModel.root.isEnabled = false
-            binding.btnSaveKey.isEnabled = false
-            binding.btnClearKey.isEnabled = false
-            binding.etApiKey.isEnabled = false
-            binding.etApiKey.isCursorVisible = false
+            binding.itemProvider.root.isEnabled = false; binding.itemModel.root.isEnabled = false
+            binding.btnSaveKey.isEnabled = false; binding.btnClearKey.isEnabled = false
+            binding.etApiKey.isEnabled = false; binding.etApiKey.isCursorVisible = false
         }
         refreshTestButton()
     }
@@ -145,8 +143,54 @@ class AiIntegrationActivity : BaseActivity() {
 
     private fun setupSaveKey() {
         binding.etApiKey.filters = arrayOf(asciiPrintableFilter)
-        binding.btnSaveKey.setOnClickListener { saveApiKey() }
-        binding.btnClearKey.setOnClickListener { clearApiKey() }
+        binding.btnSaveKey.setOnClickListener {
+            binding.etApiKey.clearFocus(); hideKeyboard(binding.etApiKey)
+            saveApiKey()
+        }
+        binding.btnClearKey.setOnClickListener {
+            binding.etApiKey.clearFocus(); hideKeyboard(binding.etApiKey)
+            clearApiKey()
+        }
+    }
+
+    private fun setupApiKeyTip() {
+        binding.ivApiKeyQuestion.setOnClickListener { showApiKeyTip(it) }
+    }
+
+    private fun showApiKeyTip(anchor: View) {
+        apiKeyTipPopup?.dismiss()
+        val view = layoutInflater.inflate(R.layout.popup_api_key_tip, null)
+        view.findViewById<TextView>(R.id.tvApiKeyTipContent).apply {
+            text = buildApiKeyTipContent(this@AiIntegrationActivity, getString(R.string.ai_api_key_tip_link_label))
+            movementMethod = LinkMovementMethod.getInstance()
+            highlightColor = Color.TRANSPARENT
+        }
+        view.findViewById<View>(R.id.btnApiKeyTipGotIt).setOnClickListener { apiKeyTipPopup?.dismiss() }
+        val density = resources.displayMetrics.density
+        val popupWidthPx = resources.displayMetrics.widthPixels * 2 / 3
+        val tipHeadroomPx = (12 * density).toInt()
+        val popupHeightPx = measureApiKeyTipContent(view, popupWidthPx) + tipHeadroomPx
+        val popup = PopupWindow(view, popupWidthPx, popupHeightPx, true)
+        popup.isClippingEnabled = false
+        popup.isOutsideTouchable = true
+        popup.setOnDismissListener { apiKeyTipPopup = null }
+        apiKeyTipPopup = popup
+        // 窗口高度 = 两遍测量值 + 12dp 余量（自适应内容）；yOff 与窗口高度同源
+        val (xOff, yOff) = apiKeyTipOffsets(anchor, popupWidthPx, popupHeightPx,
+            resources.displayMetrics.widthPixels, density)
+        popup.showAsDropDown(anchor, xOff, yOff)
+    }
+
+    /** EXACTLY 宽度两遍测量取自然高度：首遍测完 forceLayout() 后再测一遍，防 MaterialButton 首遍测量偏小 */
+    private fun measureApiKeyTipContent(view: View, widthPx: Int): Int {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        view.forceLayout()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        return view.measuredHeight
     }
 
     /**
@@ -255,24 +299,11 @@ class AiIntegrationActivity : BaseActivity() {
         refreshUi()
     }
 
-    /** 已保存时回退显示颜色（已保存），未保存时显示未配置提示 */
+    /** 「已保存」独立承载于 tvApiKeySaved，标题固定为 API KEY */
     private fun refreshApiKeyLabel() {
         val saved = !AiApiKeyStore.read(this, provider.providerId).isNullOrBlank()
-        if (!saved) {
-            binding.tvApiKeyLabel.text = getString(R.string.ai_api_key_label)
-            return
-        }
-        val builder = SpannableStringBuilder()
-            .append(getString(R.string.ai_api_key_label))
-        val suffix = getString(R.string.ai_key_saved_suffix)
-        builder.append(suffix)
-        builder.setSpan(
-            ForegroundColorSpan(getColor(R.color.green_500)),
-            builder.length - suffix.length,
-            builder.length,
-            SpannableStringBuilder.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        binding.tvApiKeyLabel.text = builder
+        binding.tvApiKeyLabel.text = getString(R.string.ai_api_key_label)
+        binding.tvApiKeySaved.visibility = if (saved) View.VISIBLE else View.GONE
     }
 
     private fun testConnectivity() {
@@ -362,6 +393,58 @@ class AiIntegrationActivity : BaseActivity() {
 
     override fun onDestroy() {
         testCall?.cancel()
+        apiKeyTipPopup?.dismiss(); apiKeyTipPopup = null
         super.onDestroy()
     }
+}
+
+/** 隐藏输入法：沿用项目 InputMethodManager 范式（见 LrcSearchActivity / FeedbackActivity） */
+private fun Context.hideKeyboard(view: View) {
+    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+    imm?.hideSoftInputFromWindow(view.windowToken, 0)
+}
+
+/** 气泡正文：灰底上《隐私政策》链接用主题 privacy_link_color、无下划线、加粗；正文其余部分深色（由布局 textColor 承载），链接点击不关闭气泡 */
+private fun buildApiKeyTipContent(context: Context, linkLabel: String): SpannableStringBuilder {
+    val text = context.getString(R.string.ai_api_key_tip_content, linkLabel)
+    val linkColor = context.getColor(R.color.privacy_link_color)
+    val builder = SpannableStringBuilder(text)
+    val start = text.indexOf(linkLabel)
+    if (start >= 0) {
+        val end = start + linkLabel.length
+        builder.setSpan(object : ClickableSpan() {
+            override fun onClick(widget: View) {
+                context.startActivity(Intent(context, DocViewerActivity::class.java)
+                    .putExtra(DocViewerActivity.EXTRA_DOC, DocViewerActivity.DOC_PRIVACY))
+            }
+
+            override fun updateDrawState(ds: TextPaint) {
+                super.updateDrawState(ds)
+                ds.isUnderlineText = false
+                ds.color = linkColor
+            }
+        }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        builder.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return builder
+}
+
+/** 矢量气泡 bg_bubble.xml 尖嘴中心距气泡左边缘固定 52dp = 42dp 左偏移 + 10dp 半宽 */
+private const val TIP_OFFSET_DP = 52f
+
+/** 人工测试反馈：相对第 11 轮位置再上移 1dp（净下移 2dp） */
+private const val TIP_SHIFT_DOWN_DP = 2f
+
+/** 基于窗口显式宽高（与 PopupWindow 构造同源）计算偏移：尖嘴对齐图标顶部中心；屏幕安全边距 clamp，min>max 时兜底避免空区间 coerceIn 抛异常 */
+private fun apiKeyTipOffsets(anchor: View, windowWidthPx: Int, windowHeightPx: Int, screenWidth: Int, density: Float): Pair<Int, Int> {
+    val edgeMargin = (12 * density).toInt()
+    // 矢量气泡尖嘴位置固定：尖嘴中心相对气泡左边缘 = 52dp = 42dp 左偏移 + 10dp 半宽，不随宽度缩放
+    val tipOffset = TIP_OFFSET_DP * density
+    val desiredX = (anchor.width / 2f - tipOffset).toInt()
+    val pos = IntArray(2).also { anchor.getLocationOnScreen(it) }
+    val minX = edgeMargin - pos[0]
+    val maxX = screenWidth - edgeMargin - windowWidthPx - pos[0]
+    val xOff = if (minX > maxX) minX else desiredX.coerceIn(minX, maxX)
+    val yOff = -(windowHeightPx + anchor.height + (4 * density).toInt()) + (TIP_SHIFT_DOWN_DP * density).toInt()
+    return xOff to yOff
 }

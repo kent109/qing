@@ -141,4 +141,7 @@
     <color name="setting_icon_bg_12">#FF69F0AE</color>
     <color name="setting_icon_bg_13">#FFFF6E40</color>
     <color name="setting_icon_bg_14">#FF7C4DFF</color>
+
+    <!-- AI 模型选择页 loading 禁用态专用文字色（浅色：明显浅灰） -->
+    <color name="ai_disabled_text">#9E9E9E</color>
 </resources>

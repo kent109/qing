@@ -76,16 +76,6 @@ object AiProviderRegistry {
             logoRes = R.drawable.ic_ai_logo_openai
         ),
         AiProvider(
-            providerId = PROVIDER_GOOGLE,
-            displayName = "Google",
-            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
-            modelPath = "/models",
-            openaiCompatible = false,
-            extraHeaders = mapOf("x-goog-api-key" to KEY_PLACEHOLDER),
-            chatPath = GOOGLE_CHAT_PATH,
-            logoRes = R.drawable.ic_ai_logo_google
-        ),
-        AiProvider(
             providerId = PROVIDER_ANTHROPIC,
             displayName = "Anthropic",
             baseUrl = "https://api.anthropic.com",
@@ -99,22 +89,14 @@ object AiProviderRegistry {
             logoRes = R.drawable.ic_ai_logo_anthropic
         ),
         AiProvider(
-            providerId = PROVIDER_MOONSHOT,
-            displayName = "Moonshot (月之暗面)",
-            baseUrl = "https://api.moonshot.cn/v1",
+            providerId = PROVIDER_GOOGLE,
+            displayName = "Google",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
             modelPath = "/models",
-            openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH,
-            logoRes = R.drawable.ic_ai_logo_moonshot
-        ),
-        AiProvider(
-            providerId = PROVIDER_ZHIPU,
-            displayName = "Zhipu (智谱华章)",
-            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
-            modelPath = "/models",
-            openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH,
-            logoRes = R.drawable.ic_ai_logo_zhipu
+            openaiCompatible = false,
+            extraHeaders = mapOf("x-goog-api-key" to KEY_PLACEHOLDER),
+            chatPath = GOOGLE_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_google
         ),
         AiProvider(
             providerId = PROVIDER_MINIMAX,
@@ -126,6 +108,15 @@ object AiProviderRegistry {
             logoRes = R.drawable.ic_ai_logo_minimax
         ),
         AiProvider(
+            providerId = PROVIDER_MOONSHOT,
+            displayName = "Moonshot (月之暗面)",
+            baseUrl = "https://api.moonshot.cn/v1",
+            modelPath = "/models",
+            openaiCompatible = true,
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_moonshot
+        ),
+        AiProvider(
             providerId = PROVIDER_ALIBABA,
             displayName = "Alibaba (阿里巴巴)",
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -133,6 +124,15 @@ object AiProviderRegistry {
             openaiCompatible = true,
             chatPath = OPENAI_CHAT_PATH,
             logoRes = R.drawable.ic_ai_logo_alibaba
+        ),
+        AiProvider(
+            providerId = PROVIDER_ZHIPU,
+            displayName = "Zhipu (智谱华章)",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+            modelPath = "/models",
+            openaiCompatible = true,
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_zhipu
         ),
         AiProvider(
             providerId = PROVIDER_DEEPSEEK,
@@ -162,15 +162,6 @@ object AiProviderRegistry {
             logoRes = R.drawable.ic_ai_logo_tencent
         ),
         AiProvider(
-            providerId = PROVIDER_BAIDU,
-            displayName = "Baidu (百度)",
-            baseUrl = "https://qianfan.baidubce.com/v2",
-            modelPath = "/models",
-            openaiCompatible = true,
-            chatPath = OPENAI_CHAT_PATH,
-            logoRes = R.drawable.ic_ai_logo_baidu
-        ),
-        AiProvider(
             providerId = PROVIDER_XIAOMI,
             displayName = "Xiaomi (小米)",
             baseUrl = "https://api.xiaomimimo.com/v1",
@@ -178,6 +169,15 @@ object AiProviderRegistry {
             openaiCompatible = true,
             chatPath = OPENAI_CHAT_PATH,
             logoRes = R.drawable.ic_ai_logo_xiaomi
+        ),
+        AiProvider(
+            providerId = PROVIDER_BAIDU,
+            displayName = "Baidu (百度)",
+            baseUrl = "https://qianfan.baidubce.com/v2",
+            modelPath = "/models",
+            openaiCompatible = true,
+            chatPath = OPENAI_CHAT_PATH,
+            logoRes = R.drawable.ic_ai_logo_baidu
         ),
         AiProvider(
             providerId = PROVIDER_OPENROUTER,

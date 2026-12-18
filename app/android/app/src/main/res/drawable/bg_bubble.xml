@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?><!-- 纯矢量气泡：圆角用 shape（绝对 dp，拉伸不变形），尖嘴用固定尺寸 vector -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 主体：底部让出 12dp 给尖嘴 -->
+    <item android:bottom="12dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="#FFBDBDBD" />
+        </shape>
+    </item>
+    <!-- 尖嘴：固定 20dp × 12dp，贴底边、距左 42dp -->
+    <item
+        android:gravity="bottom|start"
+        android:left="42dp">
+        <vector
+            android:width="20dp"
+            android:height="12dp"
+            android:viewportWidth="20"
+            android:viewportHeight="12">
+            <path
+                android:fillColor="#FFBDBDBD"
+                android:pathData="M0,0 L20,0 L10,12 Z" />
+        </vector>
+    </item>
+</layer-list>

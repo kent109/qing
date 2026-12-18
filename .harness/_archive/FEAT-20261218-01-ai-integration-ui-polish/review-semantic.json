@@ -1,0 +1,17 @@
+{
+  "taskId": "FEAT-20261218-01-ai-integration-ui-polish",
+  "round": 17,
+  "findings": [
+    {
+      "id": "R-1701",
+      "severity": "P2",
+      "file": "app/android/app/src/main/java/com/gemform/qing/activity/AiModelSelectActivity.kt",
+      "line": 248,
+      "ruleId": "NESTED-ALPHA-DOUBLE-DIM",
+      "message": "非阻断（本轮修复的次要副作用）：etCustomModel 既在 setBelowDashEnabled 的 listOf 中被置 alpha=0.4f(:238)，又作为 tilCustomModel 的子 View 随 :248 binding.tilCustomModel.alpha=alpha 再次乘算，禁用态实际 alpha≈0.16（第 16 轮 parent 恒 null 时 TIL.alpha 从未执行，实际为 0.4）。视觉上比同级控件更灰，但 requirement 的「置灰+不可用」核心意图与 hint 变淡均成立，人工测试可见即可，不阻断。若要与同级一致可从 listOf 移除 etCustomModel 或不再单独设 TIL.alpha。",
+      "evidence": "见 AiModelSelectActivity.kt:235-248（listOf 含 binding.etCustomModel；随后单独 tilCustomModel.alpha=alpha），布局 activity_ai_model_select.xml:101-121 确认 etCustomModel 嵌套于 tilCustomModel。"
+    }
+  ],
+  "verdict": "pass",
+  "notes": "第 17 轮语义审查（mechanical 已 pass，review-mechanical.json verdict=pass，findings 空）。仅审本轮两改动文件，六项要点逐一核实：(1) 根因修复正确——Material TIL 内部把 EditText 包在 FrameLayout，旧 (etCustomModel.parent as? TextInputLayout) 恒 null，新代码改为显式 id binding.tilCustomModel，覆盖旧两处：setBelowDashEnabled 的 isEnabled/alpha(:247-248) 与 applyBelowDashTextColor 的 hintTextColor/defaultHintTextColor(:256-257)；Grep 确认 etCustomModel.parent 零残留（:167 searchAutoComplete?.setHintTextColor 属 SearchView，非 TIL，不在本轮范围）。(2) XML diff 仅一行 +android:id=\"@+id/tilCustomModel\"（patch 755-777 全部为上下文），style/宽/高/marginEnd/weight/hint/etCustomModel 属性均未改，符合「不改其它任何属性」。(3) loading hint 确实变淡——applyBelowDashTextColor 禁用取 ai_disabled_text(colors.xml #9E9E9E / colors-night.xml #757575)、恢复取 onSurfaceVariant（布局 etCustomModel textColorHint:118 与两标签 :147/:160 原色一致），hint 同时设 etCustomModel.setHintTextColor(:255)、tilCustomModel.hintTextColor(:256)、defaultHintTextColor(:257)，tvAvailableTitle/tvEmptyModels 同色同步(:258-259)。(4) 恢复路径完整——onSuccess(:280)、onFailure(:299) 均在 setBelowDashEnabled(true)+removeCallbacks 后才做空列表早返回；30s 看门狗(:70-74) cancel+恢复；onDestroy(:371-376) removeCallbacks(fetchWatchdog)+cancel；apiKey 空(:265)/provider null(:263) 早返回均在 setBelowDashEnabled(false)(:271) 之前，无卡禁用态；重复恢复幂等。(5) mtime 核实本轮仅 AiModelSelectActivity.kt(19:07:17) 与 activity_ai_model_select.xml(19:07:12) 在 19:00 后被改，colors/colors-night(19:00:07) 属第 16 轮、需求文档 19:06:46 为 planner 预写第 17 轮 A-11（顺序正常，非 coder 越界），其余业务文件均早于 17:49。(6) 文档一致——范围章节 :46「第17轮仅加 id」、REQ-LOAD-001(:108 hintTextColor+defaultHintTextColor 均设)、A-11(:155 parent 恒 null 根因+显式 id 定稿)、涉及模块表 :70、验收标准 :130（binding.tilCustomModel 命中、禁 parent cast）均与实现吻合。无 P0/P1；唯一 P2 为嵌套 alpha 双重乘算的视觉次要副作用，不阻断。verdict = pass。"
+}

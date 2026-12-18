@@ -434,6 +434,9 @@
     <string name="ai_select_model_none">Not selected</string>
     <string name="ai_api_key_label">API KEY</string>
     <string name="ai_api_key_hint">Enter API KEY</string>
+    <string name="ai_api_key_tip_content">Your API KEY is encrypted and stored in app data. It is only for your personal use and is never collected or uploaded by this app. See %1$s</string>
+    <string name="ai_api_key_tip_link_label">Privacy Policy</string>
+    <string name="ai_api_key_tip_learned">Got it</string>
     <string name="ai_api_key_saved">API KEY saved</string>
     <string name="ai_key_saved">Saved</string>
     <string name="ai_clear">Clear</string>
