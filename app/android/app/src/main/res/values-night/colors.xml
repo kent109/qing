@@ -131,4 +131,11 @@
 
     <!-- AI 模型选择页 loading 禁用态专用文字色（深色：明显暗灰） -->
     <color name="ai_disabled_text">#757575</color>
+	
+	<color name="loading_flow_red">#FFFF3B30</color>
+    <color name="loading_flow_green">#FF34C759</color>
+    <color name="loading_flow_blue">#FF007AFF</color>
+    <color name="loading_flow_purple">#FFAF52DE</color>
+    <color name="loading_text">#FFF2F2F7</color>
+    <color name="loading_bg">#FF1C1C1E</color>
 </resources>

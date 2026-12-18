@@ -543,4 +543,7 @@
     <string name="ai_setup_config_message">尚未选择 AI 提供商或模型，请在「AI 集成」页面完成设置后再生成歌词。</string>
     <string name="ai_setup_api_key_message">当前提供商尚未保存 API KEY，请在「AI 集成」页面保存后再生成歌词。</string>
     <string name="ai_go_to_settings">去设置</string>
+	
+	<string name="loading_generating">生成中</string>
+    <string name="loading_indicator_desc">生成中</string>
 </resources>

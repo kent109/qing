@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 边框流动：trimPathOffset 0 -> 1，正好走完一圈，首尾相接无限循环 -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="trimPathOffset"
+    android:valueFrom="0.0"
+    android:valueTo="1.0"
+    android:valueType="floatType"
+    android:duration="2400"
+    android:repeatCount="infinite"
+    android:interpolator="@android:interpolator/linear" />

@@ -489,4 +489,7 @@
     <string name="ai_setup_config_message">No AI provider or model is selected. Finish the setup in AI Integration before generating lyrics.</string>
     <string name="ai_setup_api_key_message">The current provider has no API KEY saved. Save it in AI Integration before generating lyrics.</string>
     <string name="ai_go_to_settings">Go to settings</string>
+	
+	<string name="loading_generating">Generating</string>
+    <string name="loading_indicator_desc">Generating</string>
 </resources>

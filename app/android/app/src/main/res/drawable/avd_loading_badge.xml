@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AnimatedVectorDrawable：4 段共用一个 trimPathOffset 动画，整体顺时针流动 -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_loading_badge">
+    <target
+        android:name="seg_0"
+        android:animation="@animator/anim_loading_flow" />
+    <target
+        android:name="seg_1"
+        android:animation="@animator/anim_loading_flow" />
+    <target
+        android:name="seg_2"
+        android:animation="@animator/anim_loading_flow" />
+    <target
+        android:name="seg_3"
+        android:animation="@animator/anim_loading_flow" />
+</animated-vector>

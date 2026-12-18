@@ -3,7 +3,9 @@ package com.gemform.qing.activity
 import com.gemform.qing.util.sort.toSimpleCustom
 import com.gemform.qing.util.lyrics.LyricsSaveManager
 import com.gemform.qing.R
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
+import android.graphics.drawable.AnimatedVectorDrawable
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
@@ -45,6 +47,9 @@ class LrcSearchActivity : BaseActivity(),
 
     /** 进行中的 AI 生成请求，页面销毁时取消 */
     private var aiCall: Call? = null
+
+    /** AI 生成进行中标志：OnTouchListener 依据它消费结果列表触摸（REQ-BLOCK-001） */
+    private var isGenerating = false
 
     // ===== SAF 歌词保存 =====
     // 待保存的歌词内容（授权完成后写入）
@@ -111,6 +116,10 @@ class LrcSearchActivity : BaseActivity(),
         adapter = LrcSearchResultAdapter(this, this)
         binding.rvResults.layoutManager = LinearLayoutManager(this)
         binding.rvResults.adapter = adapter
+        // AI 生成中消费结果列表全部触摸，禁止滑动与 item 点击；非生成中返回 false 走正常处理。
+        // RecyclerView.onTouchEvent 不检查 isEnabled，isEnabled=false 禁不了滑动，必须触摸消费
+        @SuppressLint("ClickableViewAccessibility")
+        binding.rvResults.setOnTouchListener { _, _ -> isGenerating }
 
         // 搜索按钮点击
         binding.btnSearch.setOnClickListener { startSearch() }
@@ -212,7 +221,19 @@ class LrcSearchActivity : BaseActivity(),
                 binding.btnAiGenerate.isEnabled = !generating
                 binding.btnAiGenerate.text =
                     getString(if (generating) R.string.ai_generating else R.string.ai_generate)
-                binding.progressBar.visibility = if (generating) View.VISIBLE else View.GONE
+                // AI 生成 loading 换为动画徽标：与搜索 progressBar 互斥，AVD 不自动循环，显式启停
+                binding.loadingBadge.visibility = if (generating) View.VISIBLE else View.GONE
+                if (generating) {
+                    (binding.loadingBadge.drawable as? AnimatedVectorDrawable)?.apply { stop(); start() }
+                } else {
+                    (binding.loadingBadge.drawable as? AnimatedVectorDrawable)?.stop()
+                }
+                // 生成中置位触摸拦截标志并置灰列表（REQ-BLOCK-001：滑动/点击禁用靠 OnTouchListener
+                // 返回 isGenerating 消费触摸；isEnabled 对 RecyclerView 滑动无效，不再设置）
+                isGenerating = generating
+                binding.rvResults.alpha = if (generating) 0.4f else 1f
+                binding.smartRefreshLayout.isEnabled = !generating
+                binding.smartRefreshLayout.alpha = if (generating) 0.4f else 1f
                 // 与搜索态共用同一套双按钮着色，避免 Material 默认黑底禁用态
                 setButtonDimmed(binding.btnSearch, generating)
                 setButtonDimmed(binding.btnAiGenerate, generating)

@@ -30,34 +30,52 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <!-- 歌词内容（可滚动、无滚动条）；fillViewport 让内容不足一屏时 EditText 撑满整个区域，
-                 空白处长按粘贴才有点击热区，内容超出时照常滚动 -->
-            <ScrollView
-                android:id="@+id/scrollContent"
+            <!-- 歌词滚动区容器：承接原 ScrollView 的 weight 位置；AI 生成中 touchMask 仅覆盖本区域，
+                 不覆盖底部按钮区（btnCancel 生成中保持可点，是唯一退出入口，REQ-BLOCK-002） -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1"
-                android:fillViewport="true"
-                android:overScrollMode="never"
-                android:scrollbars="none">
+                android:layout_weight="1">
 
-                <EditText
-                    android:id="@+id/etLrcContent"
+                <!-- 歌词内容（可滚动、无滚动条）；fillViewport 让内容不足一屏时 EditText 撑满整个区域，
+                     空白处长按粘贴才有点击热区，内容超出时照常滚动 -->
+                <ScrollView
+                    android:id="@+id/scrollContent"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:autofillHints="@null"
-                    android:background="@null"
-                    android:cursorVisible="false"
-                    android:enabled="false"
-                    android:gravity="top|start"
-                    android:inputType="textMultiLine"
-                    android:lineSpacingMultiplier="1.4"
-                    android:textColor="@color/onSurface"
-                    android:textIsSelectable="false"
-                    android:textSize="14sp"
-                    tools:ignore="LabelFor" />
+                    android:layout_height="match_parent"
+                    android:fillViewport="true"
+                    android:overScrollMode="never"
+                    android:scrollbars="none">
 
-            </ScrollView>
+                    <EditText
+                        android:id="@+id/etLrcContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="@null"
+                        android:background="@null"
+                        android:cursorVisible="false"
+                        android:enabled="false"
+                        android:gravity="top|start"
+                        android:inputType="textMultiLine"
+                        android:lineSpacingMultiplier="1.4"
+                        android:textColor="@color/onSurface"
+                        android:textIsSelectable="false"
+                        android:textSize="14sp"
+                        tools:ignore="LabelFor" />
+
+                </ScrollView>
+
+                <!-- AI 生成中透明触摸遮罩：拦截歌词区点击（clickable=true 消费触摸，gone 时事件穿透），
+                     声明于 ScrollView 之后；不覆盖底部按钮区 -->
+                <View
+                    android:id="@+id/touchMask"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:visibility="gone" />
+
+            </FrameLayout>
 
             <!-- 底部按钮区域 -->
             <LinearLayout
@@ -106,12 +124,14 @@
 
         </LinearLayout>
 
-        <!-- AI 生成 loading：覆盖层正中央，缺省隐藏；仅 AI 生成期间显示 -->
-        <ProgressBar
-            android:id="@+id/progressBar"
+        <!-- AI 生成 loading：流动描边动画徽标（含「生成中/Generating」文字）覆盖层正中央，缺省隐藏；仅 AI 生成期间显示 -->
+        <ImageView
+            android:id="@+id/loadingBadge"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
             android:layout_gravity="center"
+            android:contentDescription="@string/loading_indicator_desc"
+            android:src="@drawable/avd_loading_badge"
             android:visibility="gone" />
 
     </FrameLayout>

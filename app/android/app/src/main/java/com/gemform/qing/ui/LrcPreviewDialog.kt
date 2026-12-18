@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.AnimatedVectorDrawable
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
@@ -376,7 +377,15 @@ class LrcPreviewDialog(
         binding.btnAiGenerate.isEnabled = !generating
         binding.btnAiGenerate.text =
             if (generating) generatingLabel else context.getString(R.string.ai_generate)
-        binding.progressBar.visibility = if (generating) View.VISIBLE else View.GONE
+        // AI 生成中显示透明遮罩拦截歌词区点击，结束/取消隐藏恢复交互（REQ-BLOCK-002）
+        binding.touchMask.visibility = if (generating) View.VISIBLE else View.GONE
+        // AI 生成 loading：动画徽标显隐 + AVD 显式启停（不会自动循环播放）
+        binding.loadingBadge.visibility = if (generating) View.VISIBLE else View.GONE
+        if (generating) {
+            (binding.loadingBadge.drawable as? AnimatedVectorDrawable)?.apply { stop(); start() }
+        } else {
+            (binding.loadingBadge.drawable as? AnimatedVectorDrawable)?.stop()
+        }
         binding.etLrcContent.isCursorVisible = !generating
     }
 }

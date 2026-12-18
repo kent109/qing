@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 圆角矩形徽标：圆角底色 + 4 段彩色描边沿顺时针流动 + 居中文字 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76dp"
+    android:height="40dp"
+    android:viewportWidth="76"
+    android:viewportHeight="40">
+    <path
+        android:name="bg"
+        android:pathData="M12,0 L64,0 A12,12 0 0 1 76,12 L76,28 A12,12 0 0 1 64,40 L12,40 A12,12 0 0 1 0,28 L0,12 A12,12 0 0 1 12,0 Z"
+        android:fillColor="@color/loading_bg"
+        android:strokeWidth="0"
+        />
+    <path
+        android:name="seg_0"
+        android:pathData="M38,1.5 L64,1.5 A10.5,10.5 0 0 1 74.5,12 L74.5,28 A10.5,10.5 0 0 1 64,38.5 L12,38.5 A10.5,10.5 0 0 1 1.5,28 L1.5,12 A10.5,10.5 0 0 1 12,1.5 L38,1.5"
+        android:strokeColor="@color/loading_flow_red"
+        android:strokeWidth="3"
+        android:strokeLineCap="butt"
+        android:trimPathStart="0.01"
+        android:trimPathEnd="0.24"
+        />
+    <path
+        android:name="seg_1"
+        android:pathData="M38,1.5 L64,1.5 A10.5,10.5 0 0 1 74.5,12 L74.5,28 A10.5,10.5 0 0 1 64,38.5 L12,38.5 A10.5,10.5 0 0 1 1.5,28 L1.5,12 A10.5,10.5 0 0 1 12,1.5 L38,1.5"
+        android:strokeColor="@color/loading_flow_green"
+        android:strokeWidth="3"
+        android:strokeLineCap="butt"
+        android:trimPathStart="0.26"
+        android:trimPathEnd="0.49"
+        />
+    <path
+        android:name="seg_2"
+        android:pathData="M38,1.5 L64,1.5 A10.5,10.5 0 0 1 74.5,12 L74.5,28 A10.5,10.5 0 0 1 64,38.5 L12,38.5 A10.5,10.5 0 0 1 1.5,28 L1.5,12 A10.5,10.5 0 0 1 12,1.5 L38,1.5"
+        android:strokeColor="@color/loading_flow_blue"
+        android:strokeWidth="3"
+        android:strokeLineCap="butt"
+        android:trimPathStart="0.51"
+        android:trimPathEnd="0.74"
+        />
+    <path
+        android:name="seg_3"
+        android:pathData="M38,1.5 L64,1.5 A10.5,10.5 0 0 1 74.5,12 L74.5,28 A10.5,10.5 0 0 1 64,38.5 L12,38.5 A10.5,10.5 0 0 1 1.5,28 L1.5,12 A10.5,10.5 0 0 1 12,1.5 L38,1.5"
+        android:strokeColor="@color/loading_flow_purple"
+        android:strokeWidth="3"
+        android:strokeLineCap="butt"
+        android:trimPathStart="0.76"
+        android:trimPathEnd="0.99"
+        />
+</vector>
