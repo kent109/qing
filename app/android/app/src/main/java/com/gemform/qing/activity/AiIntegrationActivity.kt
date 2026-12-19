@@ -25,6 +25,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.gemform.qing.R
 import com.gemform.qing.databinding.ActivityAiIntegrationBinding
+import com.gemform.qing.util.ViewUtil
 import com.gemform.qing.util.ai.AiApiKeyStore
 import com.gemform.qing.util.ai.AiChatClient
 import com.gemform.qing.util.ai.AiProvider
@@ -155,6 +156,9 @@ class AiIntegrationActivity : BaseActivity() {
 
     private fun setupApiKeyTip() {
         binding.ivApiKeyQuestion.setOnClickListener { showApiKeyTip(it) }
+        // 与主界面标题栏按钮一致：用 TouchDelegate 扩大问号图标的点击区域
+        val expandPx = (48 * resources.displayMetrics.density).toInt()
+        ViewUtil.expandTouchTarget(binding.ivApiKeyQuestion, expandPx)
     }
 
     private fun showApiKeyTip(anchor: View) {
@@ -233,7 +237,7 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     /**
-     * 切换提供商：模型选择在不同提供商下切换，同时更新本地存储的 providerId
+     * 切换提供商：模型选择在不同提供商下切换，清空 API KEY 输入框，同时更新本地存储的 providerId
      */
     private fun onProviderPicked(picked: AiProvider) {
         if (picked.providerId == provider.providerId) {
@@ -242,6 +246,8 @@ class AiIntegrationActivity : BaseActivity() {
         }
         provider = picked
         selectedModelId = null
+        binding.etApiKey.setText("")
+        binding.etApiKey.clearFocus()
         lifecycleScope.launch {
             AiSelectionStore.saveProvider(this@AiIntegrationActivity, picked.providerId)
         }
@@ -264,6 +270,31 @@ class AiIntegrationActivity : BaseActivity() {
             Toast.makeText(this, getString(R.string.ai_api_key_empty), Toast.LENGTH_SHORT).show()
             return
         }
+        if (!AiApiKeyStore.read(this, provider.providerId).isNullOrBlank()) {
+            showOverwriteKeyDialog(key)
+        } else {
+            performSaveApiKey(key)
+        }
+    }
+
+    /** 已保存 API KEY 时点击保存需先弹确认框，确认后才覆盖写入（样式与清除确认框一致） */
+    private fun showOverwriteKeyDialog(key: String) {
+        val dangerColor = getColor(R.color.danger_text)
+        val secondaryColor = getColor(R.color.secondary)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ai_overwrite_key_title))
+            .setMessage(getString(R.string.ai_overwrite_key_message))
+            .setPositiveButton(getString(R.string.overwrite)) { _, _ -> performSaveApiKey(key) }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(dangerColor)
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(secondaryColor)
+        dialog.findViewById<TextView>(android.R.id.message)
+            ?.setTextAppearance(R.style.TextAppearance_Qing_Dialog_Message)
+    }
+
+    /** 确认后（或首次保存）写入 API KEY 并刷新 UI */
+    private fun performSaveApiKey(key: String) {
         AiApiKeyStore.save(this, provider.providerId, key)
         binding.etApiKey.setText("")
         Toast.makeText(this, getString(R.string.ai_save_success), Toast.LENGTH_SHORT).show()
@@ -352,8 +383,15 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     private fun refreshUi() {
-        // 名称显示依赖布局自动省略（tvValue 0dp+weight=1+ellipsize=end），不做手动截断（AC10）
+        // 名称显示依赖布局自动省略（tvValue wrap_content+maxWidth+ellipsize=end），不做手动截断（AC10）
         binding.itemProvider.tvValue.text = provider.displayName
+        if (provider.logoRes != 0) {
+            binding.itemProvider.ivLogo.setImageResource(provider.logoRes)
+            binding.itemProvider.ivLogo.visibility = View.VISIBLE
+        } else {
+            binding.itemProvider.ivLogo.setImageDrawable(null)
+            binding.itemProvider.ivLogo.visibility = View.GONE
+        }
         binding.itemModel.tvValue.text = selectedModelId ?: getString(R.string.ai_select_model_none)
         val savedKey = AiApiKeyStore.read(this, provider.providerId)
         val hasKey = !savedKey.isNullOrBlank()

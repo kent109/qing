@@ -473,6 +473,8 @@
     <string name="ai_clear_key_message">Clearing the API KEY also clears the selected model, and you will need to set it up again. Continue?</string>
     <string name="ai_clear_key_confirm">Delete</string>
     <string name="ai_clear_key_cancel">Cancel</string>
+    <string name="ai_overwrite_key_title">Overwrite API KEY</string>
+    <string name="ai_overwrite_key_message">An API KEY is already saved for this provider. Overwrite it with the new one?</string>
     <string name="ai_toggle_key_visibility">Show or hide API key</string>
     <string name="ai_generate">AI Generate</string>
     <string name="ai_generating">Generating</string>

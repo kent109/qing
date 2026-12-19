@@ -20,19 +20,36 @@
         android:textColor="@color/onSurface"
         android:textSize="16sp" />
 
-    <TextView
-        android:id="@+id/tvValue"
+    <!-- 值区域：logo 与标题留 16dp 安全距离、与名称留 8dp 间距；整体右对齐；不显示 logo 的模型行保持原有右对齐效果 -->
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="16dp"
         android:layout_marginEnd="4dp"
         android:layout_weight="1"
-        android:alpha="0.6"
-        android:ellipsize="end"
         android:gravity="end|center_vertical"
-        android:maxLines="1"
-        android:textColor="@color/onSurfaceVariant"
-        android:textSize="14sp" />
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ivLogo"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:alpha="0.6"
+            android:ellipsize="end"
+            android:gravity="end|center_vertical"
+            android:maxLines="1"
+            android:maxWidth="180dp"
+            android:textColor="@color/onSurfaceVariant"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <ImageView
         android:id="@+id/ivChevron"

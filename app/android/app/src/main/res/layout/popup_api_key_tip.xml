@@ -9,7 +9,7 @@
     android:paddingStart="12dp"
     android:paddingTop="4dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="2dp">
+    android:paddingBottom="6dp">
 
     <TextView
         android:id="@+id/tvApiKeyTipContent"
@@ -28,12 +28,15 @@
         android:paddingEnd="8dp"
         android:paddingBottom="0dp"
         android:layout_width="wrap_content"
-        android:layout_height="26dp"
+        android:layout_height="22dp"
         android:layout_gravity="end"
         android:layout_marginTop="2dp"
-        android:minWidth="64dp"
+        android:gravity="center"
+        android:minWidth="40dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="@string/ai_api_key_tip_learned"
         android:textColor="@color/green_500"
-        android:textSize="13sp" />
+        android:textSize="14sp" />
 
 </LinearLayout>

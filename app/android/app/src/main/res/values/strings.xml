@@ -527,6 +527,8 @@
     <string name="ai_clear_key_message">清除 API KEY 会同时清除已选择模型，需重新配置。确定继续吗？</string>
     <string name="ai_clear_key_confirm">删除</string>
     <string name="ai_clear_key_cancel">取消</string>
+    <string name="ai_overwrite_key_title">覆盖 API KEY</string>
+    <string name="ai_overwrite_key_message">当前提供商已保存 API KEY，确定要用新输入的内容覆盖吗？</string>
     <string name="ai_toggle_key_visibility">显示或隐藏 API KEY</string>
     <string name="ai_generate">AI 生成</string>
     <string name="ai_generating">正在生成</string>
