@@ -61,6 +61,9 @@ Desktop.ini
 # Harness 运行时日志
 .harness/logs/
 
+# 归档备份（保留策略淘汰的归档移到此处，不入库；首次淘汰时才创建）
+.harness/_archive_evicted/
+
 # 门禁状态机与瞬态反馈（单任务生命周期，不入库；中断重来直接清空该目录即可复位）
 .harness/sessions/
 

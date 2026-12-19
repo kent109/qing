@@ -64,7 +64,7 @@ gradle :app:assembleRelease
 │   ├── deploy_gate.py        按技术栈拆分部署
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── quick_mode.py         quick 直改通道开关（--status/--on --confirm/--preview/--off，无 TTL，显式复位）
-│   ├── archive.py            交付物归档与保留策略清理
+│   ├── archive.py            交付物归档与保留策略清理（超量/超龄归档转 _archive_evicted 备份，--restore 可拉回）
 │   ├── metrics_report.py     指标汇聚器（只读聚合审计/sentinel/_archive/opencode.db → logs/metrics/）
 │   ├── verify_agents.py      角色注册生效验证（起临时 serve 查 API，逐角色打印，日志 → logs/verify_agents.log）
 │   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）
@@ -79,7 +79,8 @@ gradle :app:assembleRelease
 │   ├── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
 │   └── lessons_draft.md      教训草稿（人工测试通过后主 Agent 提炼，finalize 归档并累积到 specs/LESSONS.md）
 ├── deliverables/      在途任务产出物（features/、bugfixes/），命名 FEAT|BUG-YYYYMMDD-NN-<slug>.md
-├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json + lessons.md），保留策略见 configs/archive.json
+├── _archive/          已完成任务的归档（文档 + 门禁结果 + manifest.json + lessons.md），保留策略见 configs/archive.json（maxArchives=200）
+├── _archive_evicted/  保留策略淘汰的归档备份（首次淘汰时才创建，.gitignore 忽略，不入库；archive.py --restore <taskId> 可拉回）
 ├── logs/              运行时日志，不入库
 └── build-artifacts/   构建产物（JAR/APK/dist），不入库，由 build_debug 产出、deploy_gate 消费
 
@@ -124,7 +125,7 @@ gradle :app:assembleRelease
 
 **人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。**--reject 后必须先回写需求文档**：把用户指出的问题修订进文档对应章节（验收标准/范围），重跑 `plan_gate.py` 使修订获得批准，再派 coder 修复——pending 文件是瞬态反馈，文档才是验收标准的唯一事实来源，不回写则门禁校验的仍是旧标准。会话中用户对需求的补充、修正、新约束，同样由 planner 回写文档后再继续流程。
 
-**归档与交付**：manualGate = approved 后、执行交付前，主 Agent 将本次任务教训提炼 1-3 条（症状→根因→规则，格式见 `specs/LESSONS.md`）写入 `.harness/sessions/lessons_draft.md`（可选但强烈推荐）；四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路（finalize 会把 lessons_draft.md 累积到 `specs/LESSONS.md` 并随任务归档）。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。
+**归档与交付**：manualGate = approved 后、执行交付前，主 Agent 将本次任务教训提炼 1-3 条（症状→根因→规则，格式见 `specs/LESSONS.md`）写入 `.harness/sessions/lessons_draft.md`（可选但强烈推荐）；四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路（finalize 会把 lessons_draft.md 累积到 `specs/LESSONS.md` 并随任务归档）。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。归档保留策略（`configs/archive.json`）：超量（>200）或超龄（>180 天）的旧归档不直接删除，由 `archive.py` 移入 `.harness/_archive_evicted/` 备份（gitignored，首次淘汰才创建）；需要时运行 `python .harness/scripts/archive.py --restore <taskId>` 拉回 `_archive/`。
 
 **git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。
 

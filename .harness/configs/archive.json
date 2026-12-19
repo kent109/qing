@@ -1,6 +1,7 @@
 {
     "archiveRoot": ".harness/_archive",
-    "maxArchives": 50,
+    "maxArchives": 200,
     "maxAgeDays": 180,
-    "onCleanup": "delete"
+    "onCleanup": "backup",
+    "evictedRoot": ".harness/_archive_evicted"
 }
