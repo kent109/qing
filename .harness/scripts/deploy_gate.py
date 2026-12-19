@@ -37,6 +37,7 @@ CONFIG = ROOT / ".harness/configs/deploy_targets.json"
 SESSIONS = ROOT / ".harness/sessions"
 SENTINEL = SESSIONS / "sentinel-state.json"
 FAILURE = SESSIONS / "pending_deploy_failure.md"
+QUICK_FLAG = SESSIONS / "quick-mode.flag"
 
 
 def now_iso() -> str:
@@ -73,7 +74,23 @@ def expand_glob_args(cmd: list[str], cwd: Path) -> list[str]:
     return expanded
 
 
+def quick_changed_files() -> list[str]:
+    """quick 模式：按当前工作区 app/** 变更（修改 + 未跟踪）选栈，不读取 sentinel。"""
+    files: list[str] = []
+    r = run(["git", "diff", "--name-only", "HEAD"], ROOT)
+    if r.returncode == 0:
+        files.extend(l.strip().replace("\\", "/") for l in r.stdout.splitlines() if l.strip())
+    u = run(["git", "ls-files", "--others", "--exclude-standard"], ROOT)
+    if u.returncode == 0:
+        files.extend(l.strip().replace("\\", "/") for l in u.stdout.splitlines() if l.strip())
+    return sorted({f for f in files if f.startswith("app/")})
+
+
 def changed_files() -> list[str]:
+    # quick 模式（sessions/quick-mode.flag 存在）：以当前工作区 app/** 变更为准，
+    # 避免上一次标准任务的 sentinel.changedFiles 误选栈
+    if QUICK_FLAG.exists():
+        return quick_changed_files()
     # 优先读 sentinel.changedFiles（commit 后 git diff 为空）
     s = load_sentinel()
     v = s.get("changedFiles")

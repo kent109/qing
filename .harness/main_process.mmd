@@ -67,3 +67,14 @@ flowchart TD
     end
     PG & RF & T & B & DL -.写状态.-> SW
     SI[state-injector 插件<br>会话开始注入状态] -.读状态.-> SS
+
+    A -. 用户明确要求「本次不走 harness」并确认 .-> Q1
+    subgraph QUICK[quick 模式（直改通道，--status 生效中）]
+        Q1["--on --confirm 写入 flag（无 TTL）<br>主会话直接改 app/**<br>跳过需求文档/plan_gate/派发 coder<br>review/test 门禁/归档"] --> Q2["quick_mode.py --preview<br>build_debug 按变更栈打包<br>deploy_gate --env debug 部署（未提交）"]
+        Q2 --> Q4{用户人工验证}
+        Q4 -->|未通过| Q1
+        Q4 -->|放弃| Q6["Agent 运行 quick_mode.py --off 复位"]
+        Q4 -->|通过| Q5["Agent 按明确文件清单<br>git add/commit/push<br>（禁止全量 add；用户无需手敲 git）"]
+        Q5 --> Q6
+    end
+    Q6 -.后续任务回标准流程.-> A

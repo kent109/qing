@@ -13,7 +13,7 @@
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { spawnSync } from "node:child_process";
 // @ts-ignore - 同上
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 // @ts-ignore - 同上
 import { isAbsolute, relative, resolve, sep, join } from "node:path";
 
@@ -23,7 +23,17 @@ type ToolEvent = { tool?: string; sessionID?: string; callID?: string; input?: R
 // 一律以 ctx.location.directory（插件加载位置）为基准
 let ROOT = process.cwd();
 const SENTINEL_REL = ".harness/sessions/sentinel-state.json";
+const QUICK_FLAG_REL = ".harness/sessions/quick-mode.flag";
 const EDIT_TOOLS = new Set(["edit", "write", "multiedit", "patch"]);
+
+// quick 模式（用户确认后由 quick_mode.py --on --confirm 写入 flag）：主会话可直接改 app/**
+function quickModeActive(): boolean {
+    try {
+        return existsSync(join(ROOT, QUICK_FLAG_REL));
+    } catch {
+        return false;
+    }
+}
 
 // 从工具参数中提取待写文件路径（edit/write 用 filePath，multiedit 可能带 edits 数组）
 function collectEditPaths(args: Record<string, any>): string[] {
@@ -81,7 +91,7 @@ export default {
                             event.effect = "deny";
                             return;
                         }
-                        if (action === "edit" && resources.some(isUnderApp)) {
+                        if (action === "edit" && resources.some(isUnderApp) && !quickModeActive()) {
                             event.effect = "deny";
                             return;
                         }
@@ -124,6 +134,10 @@ export default {
             if (EDIT_TOOLS.has(tool)) {
                 const paths = collectEditPaths(args);
                 if (paths.some(isUnderApp)) {
+                    // quick 模式：用户确认后临时放开主会话直改 app/**
+                    if (quickModeActive()) {
+                        return;
+                    }
                     const r = spawnSync(
                         "python",
                         [".harness/scripts/session_guard.py", String(event?.sessionID ?? "")],

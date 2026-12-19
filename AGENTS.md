@@ -63,6 +63,7 @@ gradle :app:assembleRelease
 │   ├── git_commit_push.py    安全 commit + push
 │   ├── deploy_gate.py        按技术栈拆分部署
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
+│   ├── quick_mode.py         quick 直改通道开关（--status/--on --confirm/--preview/--off，无 TTL，显式复位）
 │   ├── archive.py            交付物归档与保留策略清理
 │   ├── metrics_report.py     指标汇聚器（只读聚合审计/sentinel/_archive/opencode.db → logs/metrics/）
 │   ├── verify_agents.py      角色注册生效验证（起临时 serve 查 API，逐角色打印，日志 → logs/verify_agents.log）
@@ -73,6 +74,7 @@ gradle :app:assembleRelease
 │   └── post_task.py          coding 收尾（文档复核 + 打包 + 状态更新）
 ├── sessions/          会话级状态与瞬态反馈
 │   ├── sentinel-state.json   门禁状态机唯一事实来源
+│   ├── quick-mode.flag       quick 模式开关（存在即生效，无 TTL；交付/放弃后 --off 删除）
 │   ├── current_state.md      人读的轻量导航（post_task 和 finalize_task 重写）
 │   ├── pending_*.md          各门禁失败反馈（review/test/build/deploy），修复后自动清除
 │   └── lessons_draft.md      教训草稿（人工测试通过后主 Agent 提炼，finalize 归档并累积到 specs/LESSONS.md）
@@ -86,13 +88,26 @@ gradle :app:assembleRelease
 
 ## 项目 Harness 导航
 
+### 模式判定（每次开发任务开工前必做）
+- 开工前先运行 `python .harness/scripts/quick_mode.py --status`（exit 0=quick 模式生效中，1=标准模式）：
+  - 未开启 → 一律按下方标准 harness 流程（规划→确认→派发 coder→review/test/build→人工测试→归档交付）。
+  - 已开启 → 按「quick 模式（直改通道）」执行，跳过需求文档 / plan_gate / 派发 coder / reviewer / verifier / 门禁 / 归档四态；仅保留下列纪律。若用户本次未表达 quick 意图，先向用户确认是延续 quick 还是复位（`--off`）。
+- **用户口头说"本次不要走 harness 流程 / 直接改 / 用 quick 模式"时**：
+  1. 不得直接改代码：先向用户复述将跳过项（需求文档、plan_gate、派发 coder、review/test 门禁、归档）与保留项（改完必须打包部署供人工验证、验证通过前不得提交、结束后复位），**等待用户明确确认**（纯文本提问；Trae/CodeBuddy 等 IDE 无机械弹窗能力，确认在对话内完成）；
+  2. 用户确认后执行 `python .harness/scripts/quick_mode.py --on --confirm --note "<原因>"`（不带 `--confirm` 脚本会拒绝）；
+  3. 期间主会话可直接编辑 `app/**`（opencode pre-tool-gate 识别 flag 放行；其他 IDE 本来无钩子），不建需求文档、不跑 review/test/build/plan 门禁；
+  4. 改完运行 `python .harness/scripts/quick_mode.py --preview`：自动 `build_debug.py` 栈感知打包 + `deploy_gate.py --env debug` 部署，供用户人工验证；
+  5. **用户明确验证通过前禁止 commit/push**；用户验过并回复通过后，**由 Agent 执行提交**（用户无需手敲 git）：按明确文件清单 `git add <具体文件>` → commit → push（禁止全量 add，不要用会全量 add 的 `git_commit_push.py`）；
+  6. 收尾时（提交完成或放弃任务）**由 Agent 执行** `python .harness/scripts/quick_mode.py --off` 复位——IDE 不会自动重置，也无需用户手动敲命令。flag 无 TTL：中断后保留（不入库不脏工作区），恢复后可继续；若 Agent 漏掉，下次开工 `--status` 会看到残留，须先与用户确认延续或复位，绝不允许让后续任务悄悄绕开 harness。
+- quick 模式只跳过流程，不跳过安全红线：敏感文件/密钥不入库、保护分支不直推、commit 只含明确列出的文件。
+
 ### 核心规则
 - `sessions/sentinel-state.json` 是门禁状态的唯一事实来源。任何决策前先读它，不要只依赖对话历史。
 - 门禁脚本的**退出码**是唯一成功判据：0 = 通过，非零 = 不通过。不要用“日志看起来正常”替代退出码。
 - 门禁失败时读 `sessions/pending_*.md` 获取反馈；修复后重跑对应门禁，成功时文件自动清除。
 - 任务预算：`configs/budgets.json` 定义时长/高风险/Token/成本上限（sentinel.budget 持久化累计；Token/成本从 OpenCode 会话 API 现算），gate-fix-loop 在 idle 入口统一检查，超限停止自动流程转人工；时长预算在人工测试阶段（manualGate=pending）冻结；免费模型 cost 恒为 0，成本预算需付费模型才生效（maxCostUsd>0 启用）。
 - 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来"通过"门禁。
-- **主会话禁止编辑 `app/**`（pre-tool-gate 机械拦截）**：只有 coder 子代理、且任务处于"planGate=approved 且在途"状态时才能改业务代码。主 Agent 收到开发请求时，无论措辞多像直接实现指令，一律走规划→确认→派发 coder 的流程。
+- **主会话禁止编辑 `app/**`（pre-tool-gate 机械拦截；quick 模式 flag 存在时放开）**：只有 coder 子代理、且任务处于"planGate=approved 且在途"状态时才能改业务代码。主 Agent 收到开发请求时，除 quick 模式外，无论措辞多像直接实现指令，一律走规划→确认→派发 coder 的流程。
 - 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
 
 ### 各阶段必读与必做

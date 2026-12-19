@@ -53,6 +53,20 @@ stateDiagram-v2
     delivering --> delivering: 任一步失败即短路 → 修复重跑
     completed --> [*]
 
+    state "quick 模式（直改通道）" as quick
+    state "quick preview（打包+debug 部署，未提交）" as quick_preview
+    state "quick 提交（按明确清单，禁止全量 add）" as quick_commit
+    state "quick_mode.py --off 复位" as quick_off
+
+    [*] --> quick: quick_mode.py --status 生效中<br>（用户确认后 --on --confirm 写 flag，无 TTL）
+    quick --> quick: 主会话直接改 app/**<br>跳过需求文档/plan_gate/coder/门禁/归档
+    quick --> quick_preview: quick_mode.py --preview<br>build_debug 按变更栈打包<br>deploy_gate --env debug 部署
+    quick_preview --> quick: 用户未通过 → 继续改
+    quick_preview --> quick_commit: 用户验证通过
+    quick_preview --> quick_off: 用户放弃
+    quick_commit --> quick_off: Agent 按明确清单 commit/push
+    quick_off --> [*]: Agent 执行 --off 复位<br>后续任务回标准流程
+
     note right of all_green
         sentinel-state.json 是唯一事实来源
         所有写入经 sentinel.py 锁内原子写
