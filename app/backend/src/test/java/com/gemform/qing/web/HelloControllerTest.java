@@ -5,7 +5,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,7 +27,8 @@ class HelloControllerTest {
 
         Map<String, Object> body = new HelloController(jdbcTemplate, GIT_COMMIT).hello();
 
-        assertThat(body).containsEntry("message", "Hello from Qing")
+        assertThat(body)
+                .containsEntry("message", "Hello from Qing")
                 .containsEntry("database", "PostgreSQL 17.2")
                 .containsEntry("gitCommit", GIT_COMMIT)
                 .containsKey("timestamp");
@@ -39,13 +39,15 @@ class HelloControllerTest {
     @Test
     void helloKeepsGitCommitAndDegradesDatabaseWhenDatabaseIsDown() {
         when(jdbcTemplate.queryForObject("select current_setting('server_version')", String.class))
-                .thenThrow(new DataAccessException("connection refused") {
-                    private static final long serialVersionUID = 1L;
-                });
+                .thenThrow(
+                        new DataAccessException("connection refused") {
+                            private static final long serialVersionUID = 1L;
+                        });
 
         Map<String, Object> body = new HelloController(jdbcTemplate, GIT_COMMIT).hello();
 
-        assertThat(body).containsEntry("message", "Hello from Qing")
+        assertThat(body)
+                .containsEntry("message", "Hello from Qing")
                 .containsEntry("database", "unavailable")
                 .containsEntry("gitCommit", GIT_COMMIT)
                 .containsKey("timestamp");

@@ -12,6 +12,8 @@
 - 【强制】依赖方向单向：`web → service → repository`，禁止反向或跨层（Controller 不得直接注入 Repository）。
 - 【强制】新文件先找既有层归属（动手前 Glob 同类实现）；创建新包必须在需求文档"范围"章节声明。
 - 包名全小写单数；一个包内类职责同质。
+- **拆分优先**：既有类净增有效行 >50 行（CLASS-BLOAT 拦截）或新增独立职责时必须新建协作类（如 `XxxHelper` / `XxxFormatter` 归入对应层或 `service/`），原类只做接线。既有类允许少量修改用 `XxxHelper` 命名，不新建"上帝 Service"。
+- **格式化**：Spotless + google-java-format AOSP（`mvn -q spotless:check` 门禁检查，`mvn spotless:apply` 修复）；禁止手改缩进/把多行拼成一行（CODE_SPEC §7）。
 
 ## 1. 并发与线程
 

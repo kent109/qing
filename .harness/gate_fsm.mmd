@@ -6,11 +6,11 @@ stateDiagram-v2
     state "planGate = approved" as plan_ok
     state "planGate = failed" as plan_fail
     state "coding（post_edit 度量门禁）" as coding
-    state "reviewGate：mechanical → semantic" as review
+    state "reviewGate：mechanical（范围/FMT-CHECK/CLASS-BLOAT）→ semantic" as review
     state "reviewGate = passed" as review_ok
     state "testGate 判定（四态）" as testing
     state "testGate = passed" as test_ok
-    state "buildGate 打包" as building
+    state "buildGate 打包（按变更范围选栈）" as building
     state "preview 部署【本地测试环境】" as preview
     state "manualGate 人工本地测试" as manual
     state "all_green（四态就绪）" as all_green

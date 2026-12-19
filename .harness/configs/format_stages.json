@@ -1,0 +1,33 @@
+{
+    "stages": [
+        {
+            "name": "frontend",
+            "cwd": "app/frontend",
+            "prefix": "app/frontend/",
+            "extensions": [".ts", ".tsx", ".js", ".jsx", ".vue", ".css", ".html", ".json"],
+            "cmd": ["pnpm", "exec", "prettier", "--check", "{FILES}"],
+            "timeout": 180,
+            "hint": "cd app/frontend && pnpm exec prettier --write <改动文件>"
+        },
+        {
+            "name": "backend",
+            "cwd": "app/backend",
+            "prefix": "app/backend/",
+            "extensions": [".java"],
+            "cmd": ["mvn", "-q", "spotless:check"],
+            "timeout": 300,
+            "hint": "cd app/backend && mvn spotless:apply"
+        },
+        {
+            "name": "android",
+            "cwd": "app/android",
+            "prefix": "app/android/",
+            "extensions": [".kt"],
+            "mode": "report",
+            "cmd": ["gradle", "app:ktlintMainSourceSetCheck", "--console=plain"],
+            "report": "app/android/app/build/reports/ktlint/ktlintMainSourceSetCheck/ktlintMainSourceSetCheck.txt",
+            "timeout": 600,
+            "hint": "按 FMT-CHECK 报告的行号与规则逐条修正本次新增行（折行/缩进/尾逗号等）；禁止整仓运行 ktlintFormat 重排存量文件"
+        }
+    ]
+}

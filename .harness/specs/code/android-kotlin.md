@@ -15,6 +15,8 @@
 - 【强制】创建**新包/新顶层目录**必须在需求文档"范围"章节声明——理由是明确的功能域（如 AI 能力 → `util/ai`），不允许"随手新建"。
 - 归属判定顺序：独立子系统 → 顶层域包（先例 `playback`/`equalizer`）；工具能力 → `util/<域>` 子包（先例 `util/ai`）；UI 壳 → `activity/`；可复用视图 → `ui/`；数据访问 → `repository/`（持久化实体配套 `database/`）。
 - 包名全小写单数、按功能域命名；一个包内的类职责同质，发现包内混杂两种职责时先与用户确认再重组。
+- **拆分优先**：既有类净增有效行 >50 行（CLASS-BLOAT 拦截）或新增独立职责时，新建协作类/助手类（Activity 只做 UI 壳，逻辑下沉到 `util/` 域包或同功能域的独立类），原类只做接线。
+- **格式化**：ktlint 为准（`app/android/.editorconfig`：android_studio 风格、max_line_length=120）；检查 `gradle app:ktlintCheck`（FMT-CHECK 只拦本次新增行的违规），修复按报告行号逐条修正新增行；**禁止整仓运行 `gradle app:ktlintFormat`**（会重排存量文件、产生与需求无关的大 diff）（CODE_SPEC §7）。
 
 ## 1. Kotlin 惯用
 

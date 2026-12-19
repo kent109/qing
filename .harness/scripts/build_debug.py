@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 
 """
-build_debug.py — 确定性打包执行器
+build_debug.py — 确定性打包执行器（变更范围感知）
 
-串行执行 build_stages.json 中的每个阶段，逐条检查退出码与产物。
+按 build_stages.json 串行执行阶段，逐条检查退出码与产物。
+变更范围感知：默认只构建 sourceRoots 被本次 diff 命中的栈（人工验证只改
+Android 时不再连带重跑 backend/frontend）；diff 不命中任何栈时回退全量；
+--all 强制全量构建，--dry-run 只输出选中的栈不执行。
 输出 JSON 结果到 stdout，完整日志写入 .harness/logs/。
 退出码: 0=全部成功, 1=有失败/超时/产物缺失。
 """
 
 from __future__ import annotations
 
+import argparse
+import fnmatch
 import json
 import shutil
 import subprocess
@@ -24,6 +29,83 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # .harness/scripts/ -> 项目根
 CONFIG_PATH = ROOT / ".harness/configs/build_stages.json"
+
+
+def changed_files() -> list[str]:
+    """本次工作区变更文件（相对 HEAD 的修改 + 未跟踪文件），统一正斜杠相对路径。"""
+    files: list[str] = []
+    r = subprocess.run(
+        ["git", "diff", "--name-only", "HEAD"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if r.returncode != 0:
+        r = subprocess.run(
+            ["git", "diff", "--name-only"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    files.extend(l.strip().replace("\\", "/") for l in r.stdout.splitlines() if l.strip())
+    u = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    files.extend(
+        l.strip().replace("\\", "/") for l in u.stdout.splitlines() if l.strip()
+    )
+    return sorted(set(files))
+
+
+def match_roots(files: list[str], roots: list[str]) -> list[str]:
+    """返回命中 roots 的变更文件。roots 支持目录前缀（app/backend/src）与 glob。"""
+    hits: list[str] = []
+    for f in files:
+        for raw in roots:
+            p = raw.replace("\\", "/").rstrip("/")
+            if not p:
+                continue
+            if any(ch in p for ch in "*?["):
+                if fnmatch.fnmatch(f, p):
+                    hits.append(f)
+                    break
+            elif f == p or f.startswith(p + "/"):
+                hits.append(f)
+                break
+    return hits
+
+
+def select_stages(stages: list[dict], files: list[str], force_all: bool) -> tuple[list[dict], dict]:
+    """按变更文件选栈。返回 (selected, meta)。"""
+    if force_all:
+        return list(stages), {"mode": "all", "changedFiles": len(files)}
+    selected = []
+    hit_map: dict[str, list[str]] = {}
+    for stage in stages:
+        hits = match_roots(files, stage.get("sourceRoots", []))
+        if hits:
+            selected.append(stage)
+            hit_map[stage["name"]] = hits
+    if not selected:
+        # 无栈级源码命中（例如仅改文档 / harness 脚本 / 资源外文件）：
+        # 回退全量，保持交付产物完整与产物新鲜度判据语义不变
+        return list(stages), {"mode": "fallback-all", "changedFiles": len(files)}
+    skipped = [s["name"] for s in stages if s not in selected]
+    return selected, {
+        "mode": "changed-only",
+        "changedFiles": len(files),
+        "hits": hit_map,
+        "skippedStages": skipped,
+    }
 
 
 def now_iso() -> str:
@@ -243,11 +325,34 @@ def run_stage(stage: dict, log_fh) -> dict:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description="确定性打包执行器（变更范围感知）")
+    ap.add_argument("--all", action="store_true", help="忽略变更范围，强制构建全部栈")
+    ap.add_argument("--dry-run", action="store_true", help="只输出选中的栈，不执行构建")
+    args = ap.parse_args()
+
     if not CONFIG_PATH.exists():
         print(json.dumps({"overall": "failed", "error": f"配置不存在: {CONFIG_PATH}"}))
         return 1
 
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    all_stages = cfg["stages"]
+    files = changed_files()
+    selected, meta = select_stages(all_stages, files, args.all)
+
+    if args.dry_run:
+        print(
+            json.dumps(
+                {
+                    "dryRun": True,
+                    "selectedStages": [s["name"] for s in selected],
+                    "meta": meta,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
     log_dir = ROOT / cfg.get("logDir", ".harness/logs")
     log_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -257,8 +362,12 @@ def main() -> int:
     results: list[dict] = []
 
     with log_path.open("w", encoding="utf-8") as log_fh:
-        log_fh.write(f"build_debug started at {started_at}\n")
-        for stage in cfg["stages"]:
+        log_fh.write(
+            f"build_debug started at {started_at}; "
+            f"selection={meta.get('mode')} selected={[s['name'] for s in selected]} "
+            f"skipped={meta.get('skippedStages', [])}\n"
+        )
+        for stage in selected:
             res = run_stage(stage, log_fh)
             results.append(res)
             if res["status"] != "passed" and not cfg.get("continueOnFailure", False):
@@ -269,11 +378,12 @@ def main() -> int:
     overall = (
         "passed"
         if all(r["status"] == "passed" for r in results)
-        and len(results) == len(cfg["stages"])
+        and len(results) == len(selected)
         else "failed"
     )
     output = {
         "overall": overall,
+        "selection": meta,
         "startedAt": started_at,
         "finishedAt": finished_at,
         "logPath": str(log_path.relative_to(ROOT)),

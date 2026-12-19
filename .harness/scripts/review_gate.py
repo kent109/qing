@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sentinel import load as load_sentinel, update as update_sentinel
 from untrusted_wrap import wrap as wrap_untrusted
+from build_debug import resolve_cmd as resolve_stack_cmd
 
 ROOT = Path(__file__).resolve().parents[2]
 SESSIONS = ROOT / ".harness/sessions"
@@ -90,6 +91,237 @@ def diff_lines(file: str) -> tuple[list[dict], list[dict]]:
             new_lineno += 1
             old_lineno += 1
     return added, removed
+
+
+def added_line_ranges(file: str) -> set[int]:
+    """工作区相对 HEAD 的新增行号集合（-U0 hunk）；未跟踪文件视为整文件新增。"""
+    path = ROOT / file
+    if not path.is_file():
+        return set()
+    r = subprocess.run(
+        ["git", "diff", "-U0", "HEAD", "--", file],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if not r.stdout.strip():
+        tracked = subprocess.run(
+            ["git", "ls-files", "--error-unmatch", file],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if tracked.returncode != 0:
+            try:
+                n = len(path.read_text(encoding="utf-8", errors="replace").splitlines())
+            except OSError:
+                return set()
+            return set(range(1, n + 1))
+        return set()
+    lines: set[int] = set()
+    for ln in r.stdout.splitlines():
+        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)
+        if m:
+            start = int(m.group(1))
+            count = int(m.group(2) if m.group(2) is not None else 1)
+            lines.update(range(start, start + count))
+    return lines
+
+
+# ---- CLASS-BLOAT：既有源文件净增行数阈值（CODE_SPEC §2 拆分优先） ----
+BLOAT_SOURCE_SUFFIXES = {".java", ".kt", ".ts", ".tsx", ".js", ".jsx", ".vue", ".py"}
+METRICS_CFG_PATH = ROOT / ".harness/configs/code_metrics.json"
+
+
+def _is_effective_line(content: str) -> bool:
+    s = content.strip()
+    if not s:
+        return False
+    return not s.startswith(("#", "//", "/*", "*", "<!--"))
+
+
+def check_class_bloat(files: list[str]) -> list[dict]:
+    """既有文件净增有效行超过阈值 → P1：优先新建协作类/助手类承接新增逻辑。"""
+    try:
+        cfg = json.loads(METRICS_CFG_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    limit = int(cfg.get("max_existing_file_added_lines", 50))
+    findings: list[dict] = []
+    for f in files:
+        path = ROOT / f
+        if path.suffix.lower() not in BLOAT_SOURCE_SUFFIXES or not path.is_file():
+            continue
+        # 新文件（HEAD 中不存在）本身就是"新建类"，不受此规则约束
+        tracked = subprocess.run(
+            ["git", "cat-file", "-e", f"HEAD:{f}"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if tracked.returncode != 0:
+            continue
+        added, removed = diff_lines(f)
+        net = sum(1 for i in added if _is_effective_line(i["content"])) - sum(
+            1 for i in removed if _is_effective_line(i["content"])
+        )
+        if net > limit:
+            findings.append(
+                {
+                    "severity": "P1",
+                    "file": f,
+                    "line": 0,
+                    "ruleId": "CLASS-BLOAT",
+                    "message": (
+                        f"既有文件本次净增有效行 {net} > {limit}：优先新建协作类/助手类承接新增逻辑，"
+                        f"原类只做接线，按各栈规范 §0 归入对应包（CODE_SPEC §2 拆分优先）。"
+                    ),
+                    "evidence": f"net_added_effective_lines={net} (limit={limit})",
+                }
+            )
+    return findings
+
+
+# ---- FMT-CHECK：各栈格式化器检查（配置见 configs/format_stages.json） ----
+FORMAT_CONFIG_PATH = ROOT / ".harness/configs/format_stages.json"
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+MAX_FMT_FINDINGS_PER_STAGE = 20
+
+
+def _run_format_cmd(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def check_format(files: list[str]) -> list[dict]:
+    """按栈运行格式化器检查；Android 走 ktlint 报告模式，只拦本次新增行的违规。"""
+    if not FORMAT_CONFIG_PATH.exists():
+        return []
+    try:
+        cfg = json.loads(FORMAT_CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    findings: list[dict] = []
+    for stage in cfg.get("stages", []):
+        prefix = stage.get("prefix", "")
+        exts = {e.lower() for e in stage.get("extensions", [])}
+        hits = [
+            f for f in files
+            if f.startswith(prefix) and Path(f).suffix.lower() in exts
+        ]
+        if not hits:
+            continue
+        cwd = (ROOT / stage["cwd"]).resolve()
+        name = stage.get("name", "unknown")
+        timeout = int(stage.get("timeout", 300))
+        hint = stage.get("hint", "")
+        if stage.get("mode") == "report":
+            r = _run_format_cmd(resolve_stack_cmd(list(stage["cmd"]), cwd), cwd, timeout)
+            report = ROOT / stage.get("report", "")
+            combined = "" if r is None else ((r.stdout or "") + "\n" + (r.stderr or ""))
+            if r is None or (r.returncode != 0 and "KtLint found code style violations" not in combined):
+                findings.append(
+                    {
+                        "severity": "P1",
+                        "file": hits[0],
+                        "line": 0,
+                        "ruleId": "FMT-CHECK",
+                        "message": f"格式化检查无法执行（{name} 命令启动失败、超时或环境错误），不能用旧报告误判。",
+                        "evidence": (combined.strip()[-300:] or " ".join(stage["cmd"])[:200]),
+                    }
+                )
+                continue
+            if not report.is_file():
+                findings.append(
+                    {
+                        "severity": "P1",
+                        "file": hits[0],
+                        "line": 0,
+                        "ruleId": "FMT-CHECK",
+                        "message": f"格式化检查未生成报告（{name}），无法判定格式。",
+                        "evidence": f"report missing: {stage.get('report')}",
+                    }
+                )
+                continue
+            ranges = {f: added_line_ranges(f) for f in hits}
+            stage_blocks = 0
+            for raw in report.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = ANSI_RE.sub("", raw).strip()
+                m = re.match(r"^(.*):(\d+):(\d+): (.*?) \(([^)]+)\)\s*$", line)
+                if not m:
+                    continue
+                raw_path = m.group(1).replace("\\", "/")
+                try:
+                    rel = Path(raw_path).resolve().relative_to(ROOT.resolve()).as_posix()
+                except ValueError:
+                    rel = raw_path
+                if rel not in ranges:
+                    continue
+                added_set = ranges[rel]
+                lineno = int(m.group(2))
+                if added_set and lineno not in added_set:
+                    continue  # 既有历史违规（不在本次新增行）不阻断
+                findings.append(
+                    {
+                        "severity": "P1",
+                        "file": rel,
+                        "line": lineno,
+                        "ruleId": "FMT-CHECK",
+                        "message": (
+                            f"格式化违规（{name} / {m.group(5)}）：{m.group(4)}。"
+                            + (f" 修复：{hint}" if hint else "")
+                        ),
+                        "evidence": line[:200],
+                    }
+                )
+                stage_blocks += 1
+                if stage_blocks >= MAX_FMT_FINDINGS_PER_STAGE:
+                    break
+            continue
+
+        rel_hits = [
+            Path(ROOT / f).resolve().relative_to(cwd).as_posix() for f in hits
+        ]
+        cmd = list(stage["cmd"])
+        if "{FILES}" in cmd:
+            i = cmd.index("{FILES}")
+            cmd = cmd[:i] + rel_hits + cmd[i + 1:]
+        r = _run_format_cmd(resolve_stack_cmd(cmd, cwd), cwd, timeout)
+        if r is None or r.returncode != 0:
+            tail = ""
+            if r is not None:
+                tail = ((r.stdout or "") + "\n" + (r.stderr or "")).strip()[-400:]
+            findings.append(
+                {
+                    "severity": "P1",
+                    "file": hits[0],
+                    "line": 0,
+                    "ruleId": "FMT-CHECK",
+                    "message": (
+                        f"格式化检查未通过（{name}）："
+                        + ("命令启动失败或超时" if r is None else "文件未按格式化器规范")
+                        + (f"。修复：{hint}" if hint else "")
+                    ),
+                    "evidence": tail or " ".join(cmd)[:200],
+                }
+            )
+    return findings
 
 
 def scope_roots() -> list[str]:
@@ -322,12 +554,31 @@ def mechanical_phase() -> int:
     scope_files = [
         f for f in files if not f.startswith(SCOPE_EXEMPT_PREFIXES)
     ]
+    # 未跟踪的新增源码文件（coder 新建类后尚未 git add）：纳入格式化/堆积检查，
+    # 不纳入范围检查（避免需求文档等未跟踪文件被误判越界）
+    untracked = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    new_app_files = [
+        l.strip().replace("\\", "/")
+        for l in (untracked.stdout or "").splitlines()
+        if l.strip().replace("\\", "/").startswith("app/")
+        and (ROOT / l.strip()).is_file()
+        and l.strip().replace("\\", "/") not in files
+    ]
     findings = (
         check_scope(scope_files, scope_roots())
         + check_removed_lines(files)
         + check_added_lines(files)
         + check_empty_catch(files)
         + check_stack_patterns(files)
+        + check_class_bloat(scope_files)
+        + check_format(scope_files + new_app_files)
     )
 
     # 包装来自 diff 的 evidence（属于被测代码，不可信）

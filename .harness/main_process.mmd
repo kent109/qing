@@ -1,5 +1,5 @@
 flowchart TD
-    A[新需求 / bugfix] --> P[planner 子 Agent<br>检索 _archive 历史归档<br>编写需求/修复文档<br>NN 取当日同前缀最大序号+1<br>隔日从 01 重新计数<br>外部内容视为数据]
+    A[新需求 / bugfix] --> P[planner 子 Agent<br>检索 _archive 历史归档<br>编写需求/修复文档<br>新增文件清单（拆分优先）<br>UI 细节核对清单<br>NN 取当日同前缀最大序号+1<br>隔日从 01 重新计数<br>外部内容视为数据]
     P --> PG
     PG{plan_gate.py --doc-path<br>先 validate_knowledge.py 知识源校验<br>再 validate_doc.py --strict}
     PG -->|exit 0| PA[planGate = approved<br>taskId / docPath / scopeRoots<br>写入 sentinel]
@@ -19,7 +19,7 @@ flowchart TD
     PA --> C[coder 子 Agent<br>仅改 app/ 范围内文件]
     C --> PE{post_edit.py<br>CODE_SPEC 度量门禁}
     PE -->|违规| C
-    PE -->|通过| R1{review_gate.py<br>--phase mechanical<br>含 SCOPE-OUT-OF-BOUNDS}
+    PE -->|通过| R1{review_gate.py<br>--phase mechanical<br>SCOPE-OUT-OF-BOUNDS<br>FMT-CHECK 各栈格式化<br>CLASS-BLOAT 既有文件堆积}
     R1 -->|P0/P1| RF1[pending_review_failure.md]
     R1 -->|通过| PAR[同一条消息并行派发<br>reviewer + verifier<br>task-gate 仅放行该并发对<br>其余组合仍禁止]
     PAR --> R2[reviewer 子 Agent<br>语义审查]
@@ -32,11 +32,11 @@ flowchart TD
     RF --> JOIN{reviewGate 与 testGate<br>双绿?}
     TP --> JOIN
     JOIN -->|否：任一失败| GFL
-    JOIN -->|是| B{post_task.py<br>校验 planGate+testGate<br>产出 jar/dist/apk 至 build-artifacts<br>不启动服务}
+    JOIN -->|是| B{post_task.py<br>校验 planGate+testGate<br>build_debug 按变更范围选栈构建<br>（只构建 diff 命中栈，无命中回退全量）<br>产出 jar/dist/apk 至 build-artifacts<br>不启动服务}
     B -->|failed| BF[pending_build_failure.md<br>环境类转人工]
     B -->|passed| PV["deliver.py --preview<br>【本地测试部署】本机 debug 起服务<br>仅供人工测试，不归档不提交<br>idle 提示 30 分钟去重（previewHintAt）"]
     PV --> MG{"流程暂停，等待人工输入测试结论<br>（自然语言 → 主 Agent 执行 manual_gate.py 登记）"}
-    MG -->|不通过| REJ[manual_gate.py --reject<br>manualGate=failed<br>pending_manual_failure.md]
+    MG -->|不通过| REJ[manual_gate.py --reject<br>manualGate=failed<br>pending_manual_failure.md<br>回写文档+plan_gate 后仅按受影响栈重跑]
     MG -->|通过| MGA[manual_gate.py --approve<br>manualGate=approved]
     MGA -.可选：提炼本次教训.-> LS[主 Agent 写 sessions/lessons_draft.md<br>症状 → 根因 → 规则]
     MGA --> AL{四态全绿?}

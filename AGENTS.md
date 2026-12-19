@@ -54,9 +54,9 @@ gradle :app:assembleRelease
 │   ├── untrusted_wrap.py     外部不可信内容包装（防提示注入；仅脚本侧反馈文件证据使用，Agent 不手动调用）
 │   ├── validate_doc.py       需求/修复文档门禁
 │   ├── plan_gate.py          计划门禁执行器（消费 validate_doc 退出码，驱动 planGate 转换）
-│   ├── review_gate.py        审查门禁（mechanical + finalize）
+│   ├── review_gate.py        审查门禁（mechanical：范围/格式/堆积/模式/栈规则 + finalize）
 │   ├── test_gate.py          变更范围感知的测试门禁
-│   ├── build_debug.py        串行打包执行器
+│   ├── build_debug.py        变更范围感知打包执行器（按 diff 命中 sourceRoots 选栈，--all 全量 / --dry-run 预览）
 │   ├── finalize_task.py      归档入口（四态 + 证据校验）
 │   ├── manual_gate.py        人工本地测试门禁登记（approve/reject）
 │   ├── approve_cmd.py        pre_tool ask 级命令白名单批准登记
@@ -101,11 +101,11 @@ gradle :app:assembleRelease
 
 **编码**：读 `specs/CODE_SPEC.md`；每次编辑后 `post_edit.py` 会机械检查度量，违规即阻断；shell 命令经沙箱执行，`pre_tool.py` 返回 `deny` 时不要换写法绕过，作为阻塞点上报。
 
-**审查**：先跑 `scripts/review_gate.py --phase mechanical`，通过后由 `reviewer` 做语义审查；`reviewGate == failed` 时读 `sessions/pending_review_failure.md`，由 `coder` 修复后重跑，循环上限由 `gate-fix-loop` 控制。**mechanical 通过后可与测试阶段并行**：在同一条消息里同时派发 `reviewer` 与 `verifier`（task-gate 已放行该并发对，其余组合仍禁止），两者都 passed 才进入打包。**lite 任务跳过独立 reviewer**：任务文档带 `mode: lite` 时，mechanical 通过后直接跑 `review_gate.py --phase finalize`（脚本自动识别 lite，无需 review-semantic.json），reviewGate 即 passed。
+**审查**：先跑 `scripts/review_gate.py --phase mechanical`（含 FMT-CHECK 各栈格式化检查与 CLASS-BLOAT 既有文件净增拦截），通过后由 `reviewer` 做语义审查；`reviewGate == failed` 时读 `sessions/pending_review_failure.md`，由 `coder` 修复后重跑，循环上限由 `gate-fix-loop` 控制。**mechanical 通过后可与测试阶段并行**：在同一条消息里同时派发 `reviewer` 与 `verifier`（task-gate 已放行该并发对，其余组合仍禁止），两者都 passed 才进入打包。**lite 任务跳过独立 reviewer**：任务文档带 `mode: lite` 时，mechanical 通过后直接跑 `review_gate.py --phase finalize`（脚本自动识别 lite，无需 review-semantic.json），reviewGate 即 passed。
 
 **测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
 
-**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。编译错误由 `coder` 修复，环境类错误直接转人工。
+**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。`build_debug.py` 按本次 diff 命中各 stage `sourceRoots` 只构建受影响栈（无栈级命中回退全量，`--all` 强制全量），人工返工只改 Android 时不再重跑三栈。编译错误由 `coder` 修复，环境类错误直接转人工。
 
 **人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。**--reject 后必须先回写需求文档**：把用户指出的问题修订进文档对应章节（验收标准/范围），重跑 `plan_gate.py` 使修订获得批准，再派 coder 修复——pending 文件是瞬态反馈，文档才是验收标准的唯一事实来源，不回写则门禁校验的仍是旧标准。会话中用户对需求的补充、修正、新约束，同样由 planner 回写文档后再继续流程。
 

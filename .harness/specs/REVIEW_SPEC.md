@@ -19,6 +19,8 @@
 | `CONCURRENCY-EXECUTORS`（java/kt） | 新增 `Executors.newXxx` 创建线程池 | P1 | 行匹配（仅对应后缀的新增行） |
 | `CONCURRENCY-BARE-THREAD`（java/kt） | 新增裸 `new Thread(...)` / `Thread(...)` | P1 | 行匹配（仅对应后缀的新增行） |
 | `CONCURRENCY-GLOBAL-SCOPE`（kt） | 新增 `GlobalScope` 引用 | P1 | 行匹配 |
+| `CLASS-BLOAT` | 既有源文件本次净增有效行 > 阈值（`code_metrics.json` 的 `max_existing_file_added_lines`，默认 50），应拆新协作类/助手类 | P1 | diff 行统计（新增文件豁免） |
+| `FMT-CHECK` | 变更文件未通过各栈格式化器：前端 Prettier / 后端 Spotless / Android ktlint（只拦本次新增行） | P1 | 运行 formatter 检查（配置见 `configs/format_stages.json`） |
 
 机械规则命中 `P0` 或 `P1` → `mechanicalVerdict = fail`；仅 `P2` → `pass`（记录不阻断）。
 mechanical 结果包含 `relevantSpecs` 字段：按变更文件推断的栈规范清单（`specs/code/*.md`），
@@ -36,6 +38,7 @@ reviewer 应读取对应栈规范作为语义审查依据。
 | `AI-SLOP-NOISE` | 叙述性注释、过度防御性检查、占位符文本 | P2 |
 | `DRY-VIOLATION` | 同一逻辑在多处重复且可合并 | P2 |
 | `REINVENTED-LOGIC` | 重新实现了项目已有组件/工具/样式（需求文档“既有实现与复用”已列出或同目录有明显先例），且无理由说明 | P2 |
+| `RESPONSIBILITY-BLOAT` | 新增职责被堆进既有类而未拆新协作类/助手类（机械 `CLASS-BLOAT` 未拦下的语义变体：拆散到多个既有类各加 <50 行、既有类已近 300 行仍继续堆） | P1（严重）/ P2（可优化） |
 
 语义规则命中 `P0` 或 `P1` → `semanticVerdict = fail`；仅 `P2` → `pass`。
 

@@ -12,6 +12,8 @@
 - 归属判定：复用性组件（无业务语义）进 `components/`；仅单页使用的私有组件与该页面同目录；类型被 ≥2 个文件引用才进 `types/`，否则就地定义。
 - 【强制】新文件先 Glob 同类实现找归属；创建新顶层目录必须在需求文档"范围"章节声明。
 - 目录名小写连字符（kebab-case）；一个目录内文件职责同质。
+- **拆分优先**：既有文件净增有效行 >50 行（CLASS-BLOAT 拦截）或新增独立职责时新建组件/工具函数（如 `src/utils/` 或同目录私有组件），原文件只做接线。
+- **格式化**：Prettier 为准（`app/frontend/.prettierrc`：单引号、无分号、printWidth 100）；检查 `pnpm exec prettier --check <文件>`，修复 `pnpm exec prettier --write <文件>`（CODE_SPEC §7）。
 
 ## 1. TypeScript
 

@@ -30,6 +30,8 @@
 
 - 【强制】新需求开发先检索既有包/目录归属：动手前 Glob 同类实现，新文件**优先放入既有结构**，不另起炉灶。
 - 【强制】创建**新包 / 新顶层目录**必须有明确的功能域理由，并列入需求文档"范围"章节声明；各栈的既有包结构与归属判定顺序见对应栈规范的"代码组织"节。
+- **拆分优先（防职责堆积）**：新增逻辑应优先新建协作类/助手类/子组件（按各栈 §0 归属落包：Android `util/<域>`、后端 `service/`+`dto/`、前端 `components/` 或同目录私有组件），既有类只做接线调用。
+- 【强制】既有源文件本次变更**净增有效行不得超过 50 行**（`CLASS-BLOAT`，review_gate mechanical 拦截，阈值见 `configs/code_metrics.json`）。超过时必须拆分：预计新增 >50 行、新增 ≥2 个方法或承担新的独立职责 → 新建类；planner 必须在需求文档"涉及模块与接口变更"中列出新增文件，reviewer 按此语义审查职责归属。
 - `app/backend/` 不得导入 `app/frontend/` 的任何模块。
 - `app/**/domain/` 不得导入 `app/**/infrastructure/` 或框架特定模块。
 - 接口（Protocol / ABC / interface）定义与实现必须分文件；**一个文件不得同时包含接口定义和其唯一实现**（除非实现是纯内存测试替身）。
@@ -55,3 +57,12 @@
 
 - 格式 `<type>: <一句话祈使句>`，type 取 `feat` / `fix` / `refactor` / `docs` / `test` / `chore` / `style`；一次提交只承载一个意图。
 - 说明"为什么改"优先于"改了什么"；多文件任务取主导意图定 type。
+
+## 7. 格式化（各栈 formatter 为唯一标准）
+
+- 【强制】格式化以各栈确定性 formatter 为准，**禁止手工/IDE 自定义格式**（禁止把原本多行代码拼成一行、不可手改缩进/换行）：
+  - 前端：Prettier（`app/frontend/.prettierrc`），检查 `pnpm exec prettier --check <文件>`，修复 `pnpm exec prettier --write <文件>`。
+  - 后端：Spotless + google-java-format AOSP（`app/backend/pom.xml`），检查 `mvn -q spotless:check`，修复 `mvn spotless:apply`。
+  - Android：ktlint（`app/android/.editorconfig`，android_studio 风格、max_line_length=120），检查 `gradle app:ktlintCheck`（格式化门禁仅拦本次新增行的违规，存量历史违规不阻断）；修复按报告的行号与规则逐条修正新增行（折行/缩进/尾逗号），**禁止整仓运行 `gradle app:ktlintFormat`**（会重排存量文件、产生与需求无关的大 diff）。
+- review_gate mechanical 的 `FMT-CHECK` 只对本次变更文件（Android 为变更文件的新增行）执行格式化检查，失败 P1；其他 IDE（CodeBuddy 等）改坏的格式同样会被拦下。
+- 换行符、编码遵循 §5；formatter 配置改动需随需求文档声明。
