@@ -64,7 +64,7 @@ abstract class BaseActivity : AppCompatActivity() {
         refreshBottomPanelStyle()
     }
 
-    override fun setContentView(view: View) {
+    override fun setContentView(view: View?) {
         super.setContentView(view)
         applySystemBarInsets()
         refreshBottomPanelStyle()

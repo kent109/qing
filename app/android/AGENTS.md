@@ -20,7 +20,8 @@ gradle clean                      # 清理构建
 | 包名 | `com.gemform.qing` |
 | minSdk / targetSdk | 30 / 37 |
 | 架构 | MVVM + Repository |
-| ViewBinding | 已启用（`app/build.gradle`） |
+| UI 技术栈 | **新 UI 一律 Jetpack Compose**（Kotlin 2.4.21 compose 插件 + BOM 2026.12.00 / material3）；存量 View 页面渐进迁移，不强拆 |
+| ViewBinding | 已启用（`app/build.gradle`），存量 View 页面继续使用 |
 | 模块 | `app/` + `equalizer/`（库项目） |
 | ExoPlayer | media3 1.9.x（`androidx.media3.exoplayer.ExoPlayer`） |
 | Room | 2.5.1（KAPT，参数名需 `javaParameters = true`） |
@@ -96,6 +97,7 @@ MusicService 采用**闭包注入**替代直接字段访问：
 
 **关键库**：
 - Room 2.5.1、Glide 5.0.10、DataStore 1.0.0
+- **Jetpack Compose**：BOM 2026.12.00（ui / material3 / ui-tooling）、activity-compose 1.10.1、lifecycle-runtime-compose 2.9.1
 - media3 1.11.1（Player/MediaSession）
 - SmartRefreshLayout 3.0.0-alpha
 - OkHttp 5.5.1、Gson 2.15.0
