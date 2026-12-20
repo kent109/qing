@@ -328,7 +328,7 @@ class AiModelSelectActivity : BaseActivity() {
                     if (model.modelId == selectedModelId) {
                         selectedModelId = null
                         adapter.updateSelectedModelId(null)
-                        AiSelectionStore.clearModelId(this@AiModelSelectActivity)
+                        AiSelectionStore.clearModelId(this@AiModelSelectActivity, providerId)
                     }
                     Toast.makeText(
                         this@AiModelSelectActivity,

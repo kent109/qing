@@ -11,19 +11,26 @@ import kotlinx.coroutines.withContext
 
 /**
  * AI 已选提供商/模型的 DataStore 持久化。
+ * 模型按提供商分别记忆：切换提供商不清除；切回时由调用方按本地模型缓存校验后恢复。
  */
 object AiSelectionStore {
 
     private val SELECTED_PROVIDER_ID = stringPreferencesKey("selected_provider_id")
+    /** 旧版单一模型 key，仅用于向按提供商存储迁移，迁移后删除 */
     private val SELECTED_MODEL_ID = stringPreferencesKey("selected_model_id")
     private val AI_ENABLED = booleanPreferencesKey("ai_enabled")
 
+    /** 每个提供商独立的已选模型 key */
+    private fun modelKey(providerId: String) = stringPreferencesKey("selected_model_id_$providerId")
+
+    /** 保存某提供商的已选模型；同时记录当前提供商 */
     suspend fun save(context: Context, providerId: String, modelId: String) {
         withContext(Dispatchers.IO) {
             try {
                 context.applicationContext.aiDataStore.edit { prefs ->
                     prefs[SELECTED_PROVIDER_ID] = providerId
-                    prefs[SELECTED_MODEL_ID] = modelId
+                    prefs[modelKey(providerId)] = modelId
+                    prefs.remove(SELECTED_MODEL_ID)
                 }
             } catch (e: Exception) {
                 // DataStore 写入失败不阻断 UI，仅记录
@@ -32,13 +39,21 @@ object AiSelectionStore {
         }
     }
 
-    /** 仅切换提供商：更新 providerId 并清空已选 modelId（模型属于不同厂商） */
+    /** 仅更新当前提供商，不清除任何提供商的已选模型 */
     suspend fun saveProvider(context: Context, providerId: String) {
         withContext(Dispatchers.IO) {
             try {
                 context.applicationContext.aiDataStore.edit { prefs ->
+                    // 迁移旧版单一模型：归属到原提供商后再删除旧 key，避免切回时丢失
+                    val legacy = prefs[SELECTED_MODEL_ID]
+                    if (!legacy.isNullOrBlank()) {
+                        val oldProviderId = prefs[SELECTED_PROVIDER_ID]
+                        if (!oldProviderId.isNullOrBlank() && prefs[modelKey(oldProviderId)] == null) {
+                            prefs[modelKey(oldProviderId)] = legacy
+                        }
+                        prefs.remove(SELECTED_MODEL_ID)
+                    }
                     prefs[SELECTED_PROVIDER_ID] = providerId
-                    prefs.remove(SELECTED_MODEL_ID)
                 }
             } catch (e: Exception) {
                 android.util.Log.e("AiSelectionStore", "保存 AI 提供商失败", e)
@@ -46,12 +61,13 @@ object AiSelectionStore {
         }
     }
 
-    /** 清空已选 modelId（如删除当前选中模型后同步持久化） */
-    suspend fun clearModelId(context: Context) {
+    /** 清空指定提供商的已选模型（如删除当前选中模型后同步持久化） */
+    suspend fun clearModelId(context: Context, providerId: String) {
         withContext(Dispatchers.IO) {
             try {
                 context.applicationContext.aiDataStore.edit { prefs ->
-                    prefs.remove(SELECTED_MODEL_ID)
+                    prefs.remove(modelKey(providerId))
+                    if (prefs[SELECTED_PROVIDER_ID] == providerId) prefs.remove(SELECTED_MODEL_ID)
                 }
             } catch (e: Exception) {
                 // DataStore 写入失败不阻断 UI，仅记录
@@ -71,15 +87,32 @@ object AiSelectionStore {
         }
     }
 
-    suspend fun getModelId(context: Context): String? {
+    /** 读取指定提供商的已选模型；旧版单一模型数据首次读取时迁移到对应提供商 */
+    suspend fun getModelId(context: Context, providerId: String): String? {
         return withContext(Dispatchers.IO) {
             try {
-                context.applicationContext.aiDataStore.data.first()[SELECTED_MODEL_ID]
+                val store = context.applicationContext.aiDataStore
+                val prefs = store.data.first()
+                val perProvider = prefs[modelKey(providerId)]
+                if (perProvider != null) return@withContext perProvider
+                val legacy = prefs[SELECTED_MODEL_ID]
+                if (!legacy.isNullOrBlank() && prefs[SELECTED_PROVIDER_ID] == providerId) {
+                    store.edit { p ->
+                        p[modelKey(providerId)] = legacy
+                        p.remove(SELECTED_MODEL_ID)
+                    }
+                    legacy
+                } else {
+                    null
+                }
             } catch (e: Exception) {
                 null
             }
         }
     }
+
+    /** 读取当前提供商的已选模型（供歌词生成等使用） */
+    suspend fun getModelId(context: Context): String? = getModelId(context, getProviderId(context))
 
     /** AI 能力启用状态；从未设置过时默认开启 */
     suspend fun isAiEnabled(context: Context): Boolean {

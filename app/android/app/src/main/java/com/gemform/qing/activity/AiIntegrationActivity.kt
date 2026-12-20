@@ -28,6 +28,7 @@ import com.gemform.qing.databinding.ActivityAiIntegrationBinding
 import com.gemform.qing.util.ViewUtil
 import com.gemform.qing.util.ai.AiApiKeyStore
 import com.gemform.qing.util.ai.AiChatClient
+import com.gemform.qing.util.ai.AiModelRepository
 import com.gemform.qing.util.ai.AiProvider
 import com.gemform.qing.util.ai.AiProviderRegistry
 import com.gemform.qing.util.ai.AiSelectionStore
@@ -225,8 +226,24 @@ class AiIntegrationActivity : BaseActivity() {
         lifecycleScope.launch {
             val providerId = AiSelectionStore.getProviderId(this@AiIntegrationActivity)
             provider = AiProviderRegistry.byId(providerId) ?: AiProviderRegistry.defaultProvider()
-            selectedModelId = AiSelectionStore.getModelId(this@AiIntegrationActivity)
+            selectedModelId = validatedModel(provider.providerId)
             refreshUi()
+        }
+    }
+
+    /**
+     * 切回提供商时读取其已选模型，并以本地数据库缓存校验：
+     * 模型已不存在则清除持久化（显示未选择），仍存在则恢复使用。
+     */
+    private suspend fun validatedModel(providerId: String): String? {
+        val stored = AiSelectionStore.getModelId(this@AiIntegrationActivity, providerId)
+            ?: return null
+        if (stored.isBlank()) return null
+        return if (AiModelRepository.isModelCached(this@AiIntegrationActivity, providerId, stored)) {
+            stored
+        } else {
+            AiSelectionStore.clearModelId(this@AiIntegrationActivity, providerId)
+            null
         }
     }
 
@@ -237,7 +254,8 @@ class AiIntegrationActivity : BaseActivity() {
     }
 
     /**
-     * 切换提供商：模型选择在不同提供商下切换，清空 API KEY 输入框，同时更新本地存储的 providerId
+     * 切换提供商：不清空已选模型，仍按各提供商分别记忆；清空 API KEY 输入框并更新 providerId。
+     * 切回某提供商时读取其记忆的模型，以本地缓存校验后恢复或清除。
      */
     private fun onProviderPicked(picked: AiProvider) {
         if (picked.providerId == provider.providerId) {
@@ -245,13 +263,13 @@ class AiIntegrationActivity : BaseActivity() {
             return
         }
         provider = picked
-        selectedModelId = null
         binding.etApiKey.setText("")
         binding.etApiKey.clearFocus()
         lifecycleScope.launch {
             AiSelectionStore.saveProvider(this@AiIntegrationActivity, picked.providerId)
+            selectedModelId = validatedModel(picked.providerId)
+            refreshUi()
         }
-        refreshUi()
     }
 
     private fun openModelSelect() {
@@ -324,7 +342,7 @@ class AiIntegrationActivity : BaseActivity() {
         AiApiKeyStore.delete(this, provider.providerId)
 
         selectedModelId = null
-        lifecycleScope.launch { AiSelectionStore.clearModelId(this@AiIntegrationActivity) }
+        lifecycleScope.launch { AiSelectionStore.clearModelId(this@AiIntegrationActivity, provider.providerId) }
         binding.etApiKey.setText("")
         binding.tvTestStatus.visibility = View.GONE
         refreshUi()
@@ -421,9 +439,9 @@ class AiIntegrationActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
-            val stored = AiSelectionStore.getModelId(this@AiIntegrationActivity)
-            if (stored != selectedModelId) {
-                selectedModelId = stored
+            val valid = validatedModel(provider.providerId)
+            if (valid != selectedModelId) {
+                selectedModelId = valid
                 refreshUi()
             }
         }

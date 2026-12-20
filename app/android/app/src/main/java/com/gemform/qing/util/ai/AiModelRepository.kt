@@ -164,6 +164,12 @@ object AiModelRepository {
             .getModelIds(providerId).isNotEmpty()
     }
 
+    /** 本地缓存中是否存在指定模型（切回提供商时校验已选模型是否仍有效） */
+    suspend fun isModelCached(context: Context, providerId: String, modelId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            MusicDatabase.getDatabase(context).aiModelDao().find(providerId, modelId) != null
+        }
+
     /** 写入缓存（首次查询成功） */
     suspend fun saveCache(
         context: Context,
