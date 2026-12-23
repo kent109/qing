@@ -65,6 +65,7 @@ gradle :app:assembleRelease
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── quick_mode.py         quick 直改通道开关（--status/--on --confirm/--preview/--off，无 TTL，显式复位）
 │   ├── archive.py            交付物归档与保留策略清理（超量/超龄归档转 _archive_evicted 备份，--restore 可拉回）
+│   ├── query_db.py           只读数据库查询入口（SELECT 白名单+限行+超时，配置 configs/db.json，密码走 local.properties 的 DB_PASSWORD）
 │   ├── metrics_report.py     指标汇聚器（只读聚合审计/sentinel/_archive/opencode.db → logs/metrics/）
 │   ├── verify_agents.py      角色注册生效验证（起临时 serve 查 API，逐角色打印，日志 → logs/verify_agents.log）
 │   └── check_metrics.py      度量实现（被 hooks/post_edit.py 调用）

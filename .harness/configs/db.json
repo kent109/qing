@@ -1,0 +1,10 @@
+{
+  "host": "localhost",
+  "port": 5432,
+  "dbname": "qing",
+  "user": "postgres",
+  "passwordKey": "DB_PASSWORD",
+  "connectTimeoutSec": 10,
+  "statementTimeoutMs": 15000,
+  "sslmode": "prefer"
+}
