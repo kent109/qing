@@ -6,12 +6,21 @@
 
 ## 0. 代码组织与包结构（新需求开工前必读）
 
-根包 `com.gemform.qing`，按 Spring 分层分包（现状：业务类自 `web/` 起，随增长补齐其余层）：
+根包 `com.gemform.qing`。**分层模式双轨制**，由需求文档显式选择，新顶层包必须在"范围"章节声明：
 
-- 分层归属：HTTP 入口 → `web/`（先例）；业务逻辑 → `service/`；数据访问 → `repository/`；持久化实体 → `entity/`；出参/入参对象 → `dto/`；领域模型 → `model/`。
-- 【强制】依赖方向单向：`web → service → repository`，禁止反向或跨层（Controller 不得直接注入 Repository）。
-- 【强制】新文件先找既有层归属（动手前 Glob 同类实现）；创建新包必须在需求文档"范围"章节声明。
-- 包名全小写单数；一个包内类职责同质。
+**默认轨（Spring 惯例分层）**——薄业务 / 简单 CRUD / lite 任务：
+
+- HTTP 入口 → `web/`；业务逻辑 → `service/`；数据访问 → `repository/`；持久化实体 → `entity/`；出入参 → `dto/`；领域模型 → `model/`。
+
+**DDD 轨（经典四层）**——满足任一判据时采用：多数据源 / 复杂用例编排 / 外部服务需要防腐败层（ACL）/ 文档显式声明采用 DDD（lite 任务不套四层）：
+
+- `interfaces/`：Controller + 请求/响应 DTO（量大可再分 `rest/` 子包）。
+- `application/`：应用服务（用例编排、事务边界）。【强制】薄层——只做协调，业务规则下沉 domain；出现 if/else 业务分支即为腐化信号，应迁入 domain。
+- `domain/`：聚合根、实体、值对象、领域服务、**仓储接口**（repository 接口定义在此，供 application 编排调用）。
+- `infrastructure/`：仓储实现（JPA）、外部 API 客户端、防腐转换（先例：外部歌词源封装 → `infrastructure/lyricfetcher/`）。
+
+- 【强制】新文件动手前 Glob 同类实现找既有层归属；创建新顶层包必须在需求文档"范围"章节声明。
+- 包名全小写单数；一个包内类职责同质；层内再按业务域建子包（如 `domain/lyric/`）。
 - **拆分优先**：既有类净增有效行 >50 行（CLASS-BLOAT 拦截）或新增独立职责时必须新建协作类（如 `XxxHelper` / `XxxFormatter` 归入对应层或 `service/`），原类只做接线。既有类允许少量修改用 `XxxHelper` 命名，不新建"上帝 Service"。
 - **格式化**：Spotless + google-java-format AOSP（`mvn -q spotless:check` 门禁检查，`mvn spotless:apply` 修复）；禁止手改缩进/把多行拼成一行（CODE_SPEC §7）。
 
@@ -38,9 +47,17 @@
 - 数据库访问一律参数绑定（JPA 方法参数 / `@Query`），禁止字符串拼接 SQL。
 - Repository 方法名遵循 Spring Data 命名约定（`findByXxxAndYyy`），复杂查询用 `@Query` 并写 JPQL/原生 SQL 注明意图。
 
+### DDD 轨补充（仅需求文档声明 DDD 分层时生效）
+
+- `@Transactional` 标在 **application 层应用服务方法**上（用例 = 一个事务边界），显式 `rollbackFor = Exception.class`；domain 与 interfaces 层不出现事务注解。
+- Controller 不返回 domain 聚合/实体：interfaces 层 DTO 出入参，application 负责模型转换。
+- domain 纯净性：不依赖 infrastructure / 其他任何层，不用 Spring Web 注解；务实裁剪——允许 JPA `@Entity` 直接标注 domain 实体（避免双模型映射），但仓储必须"接口在 domain、实现在 infrastructure"（依赖倒置）。
+- 外部服务调用一律封装在 infrastructure 的客户端类内，经防腐层转换为 domain 模型；domain/application 不出现 RestTemplate/WebClient/OkHttp 直接调用。
+
 ## 4. 命名与结构
 
 - 类名 UpperCamelCase；常量 `UPPER_SNAKE_CASE`；方法/变量 lowerCamelCase；包名全小写。
+- 【强制】缩写词在**类名中全大写**（DTO / VO / ACL / API / URL / ID 等），如 `LyricSearchDTO`、`UserDTO`，禁止 `XxxDto` / `XxxVo` 混写；在方法/变量中按单词处理（lowerCamelCase），如 `userId`、`parseUrl`，禁止 `userID` / `parseURL`。
 - Service 接口与实现分文件，实现类后缀 `Impl`（或按项目既有后缀）。
 - REST 接口路径名词复数 + 动作子资源（`/api/models/{id}`），遵循 `GET /api/hello` 既有契约风格。
 
@@ -50,10 +67,11 @@
 - `Arrays.asList` 产物不可增删；需要可变集合用 `new ArrayList<>(...)`。
 - 遍历中不修改原集合（用 `Iterator.remove` / `removeIf` / 收集到新集合）。
 
-## 6. 分层与依赖（总纲重申）
+## 6. 分层与依赖（总纲重申，按需求文档声明的轨执行）
 
 - `app/backend/` 不得导入 `app/frontend/` 任何模块。
-- domain 层不导入 infrastructure / 框架特定模块。
+- **默认轨**：依赖单向 `web → service → repository`，禁止反向或跨层（Controller 不得直接注入 Repository）。
+- **DDD 轨**：`interfaces → application → domain`；`infrastructure → domain`（依赖倒置，实现 domain 仓储接口）。【强制】`interfaces` 不得 import `infrastructure`；`application` 不得 import `interfaces`；`domain` 不依赖任何其他层。
 
 ## 7. 数据库规约（蓝本：阿里手册数据库章节，适配 PostgreSQL）
 

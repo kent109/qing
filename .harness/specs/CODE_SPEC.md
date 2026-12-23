@@ -34,6 +34,7 @@
 - 【强制】既有源文件本次变更**净增有效行不得超过 50 行**（`CLASS-BLOAT`，review_gate mechanical 拦截，阈值见 `configs/code_metrics.json`）。超过时必须拆分：预计新增 >50 行、新增 ≥2 个方法或承担新的独立职责 → 新建类；planner 必须在需求文档"涉及模块与接口变更"中列出新增文件，reviewer 按此语义审查职责归属。
 - `app/backend/` 不得导入 `app/frontend/` 的任何模块。
 - `app/**/domain/` 不得导入 `app/**/infrastructure/` 或框架特定模块。
+- **后端分层双轨制**（细则见 `specs/code/backend-java.md` §0）：默认轨 `web → service → repository`；需求文档"范围"章节显式声明采用 DDD 分层时，按四顶层包 `interfaces / application / domain / infrastructure` 组织，依赖方向 `interfaces → application → domain` 与 `infrastructure → domain`（依赖倒置）——reviewer 按声明轨执行依赖审查，声明轨与实际包结构不一致记 P1。
 - 接口（Protocol / ABC / interface）定义与实现必须分文件；**一个文件不得同时包含接口定义和其唯一实现**（除非实现是纯内存测试替身）。
 
 ## 3. 验收标准的编码对应
