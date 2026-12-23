@@ -26,6 +26,18 @@ def main() -> int:
     except Exception:
         return 0  # 解析失败不拦（fail-open，异常由 Claude Code 呈现）
     tool_input = data.get("tool_input") or {}
+    # coder 子代理放行：子代理 transcript 位于 <session>/subagents/agent-*.jsonl
+    #（与 opencode pre-tool-gate 仅拦主会话的语义对齐）
+    transcript = data.get("transcript_path") or ""
+    tp = os.path.normcase(os.path.abspath(transcript)) if transcript else ""
+    tp_name = os.path.basename(tp)
+    is_subagent = (
+        f"{os.sep}subagents{os.sep}" in tp
+        and tp_name.startswith("agent-")
+        and tp_name.endswith(".jsonl")
+    )
+    if is_subagent:
+        return 0
     file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not file_path:
         return 0

@@ -1,4 +1,18 @@
 {
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(git *)",
+      "Bash(gradle *)",
+      "Bash(mvn *)",
+      "Bash(pnpm *)",
+      "Bash(java *)",
+      "Bash(python *)",
+      "Bash(python3 *)",
+      "Bash(npm *)",
+      "Bash(pip *)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
