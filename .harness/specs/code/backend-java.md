@@ -26,9 +26,14 @@
 
 ## 1. 并发与线程
 
-- 【强制】禁止使用 `Executors.newFixedThreadPool` / `newSingleThreadExecutor` / `newCachedThreadPool` / `newScheduledThreadPool` 创建线程池（CONCURRENCY-EXECUTORS）。必须显式 `new ThreadPoolExecutor(...)` 七参数构造，明确 corePoolSize / maximumPoolSize / keepAliveTime / workQueue / RejectedExecutionHandler。
-- 【强制】禁止裸 `new Thread(...)` 启动线程（CONCURRENCY-BARE-THREAD）。Spring 环境下用 `@Async` + 自定义线程池 Bean，或虚拟线程（`Thread.ofVirtual()`，Java 21+ 可用）。
-- 线程池必须命名（自定义 `ThreadFactory`），便于 jstack 排障。
+- 【强制】禁止使用 `Executors.newFixedThreadPool` / `newSingleThreadExecutor` / `newCachedThreadPool` / `newScheduledThreadPool` 创建线程池（CONCURRENCY-EXECUTORS）——默认无界队列 / 无界线程数会导致 OOM。
+- 【强制】线程池一律**集中在 config 类以 Spring Bean 定义、注入使用**，禁止业务代码中散落 `new ThreadPoolExecutor` / `new ThreadPoolTaskExecutor`。Bean 定义必须显式设定全部参数（七参数语义不豁免）：
+  - 线程数：CPU 密集型 ≈ N+1，IO 密集型 ≈ 2N（N = 核数），取值旁注释依据；数量必须设上限；
+  - 队列**必须有界且设上限**（如 `LinkedBlockingQueue(200)`），禁止无界队列；
+  - 拒绝策略显式指定（默认 `CallerRunsPolicy`，或按业务语义选择），禁止默认 abort 不处理；
+  - 线程命名（自定义 `ThreadFactory`），便于 jstack 排障。
+- 【强制】禁止裸 `new Thread(...)` 启动线程（CONCURRENCY-BARE-THREAD）。业务代码通过**构造注入 `Executor`** 或 `@Async("poolName")` 使用线程池，不得自行创建。
+- IO 密集且无需背压控制的场景优先虚拟线程（`spring.threads.virtual.enabled=true` 或 `Thread.ofVirtual()`），不占用池化物理线程。
 - `@Async` 方法不得放在同一个类内部自调用（代理失效）；返回值用 `CompletableFuture`。
 
 ## 2. 异常与日志
@@ -53,6 +58,35 @@
 - Controller 不返回 domain 聚合/实体：interfaces 层 DTO 出入参，application 负责模型转换。
 - domain 纯净性：不依赖 infrastructure / 其他任何层，不用 Spring Web 注解；务实裁剪——允许 JPA `@Entity` 直接标注 domain 实体（避免双模型映射），但仓储必须"接口在 domain、实现在 infrastructure"（依赖倒置）。
 - 外部服务调用一律封装在 infrastructure 的客户端类内，经防腐层转换为 domain 模型；domain/application 不出现 RestTemplate/WebClient/OkHttp 直接调用。
+
+## 3a. 统一响应体与错误码（interfaces 层，RESTful API）
+
+### RESTful 语义
+
+- 路径名词复数、HTTP 动词表操作（GET 查 / POST 建 / PUT 全量改 / PATCH 局部改 / DELETE 删），资源嵌套表从属（`/api/lyrics/{id}/sources`）。
+- HTTP 状态码表达**传输层**结果：2xx 成功、4xx 客户端错误（参数非法 / 资源不存在 / 未授权）、5xx 系统错误；**业务**结果由响应体 `code` 表达，两者不混用——不出现"HTTP 200 但 body 报参数错误"的设计。
+
+### Controller 薄层与参数校验
+
+- 【强制】Controller 是**薄层**：只做"接收请求 → 参数校验 → 调用 application/service → 包装响应壳"，方法体一般不超过 10 行；业务逻辑（业务分支、数据加工、事务边界、直接调用 Repository）一律下沉，Controller 出现 if/else 业务分支即职责越界信号。
+- 【强制】参数校验用 Bean Validation：请求 DTO 字段标 `@NotNull` / `@NotBlank` / `@Size` / `@Pattern` / `@Min` / `@Max` 等约束注解，Controller 方法参数标 `@Valid`（嵌套对象在字段上递归标注 `@Valid`；分组校验用 `@Validated`）；禁止手写 if 判空校验链。
+- 校验失败由全局异常处理器统一处理（`MethodArgumentNotValidException` → HTTP 400 + 参数错误码，`errors` 逐字段列出问题），不散落在各 Controller。
+
+### 统一响应壳 ApiResultDTO\<T\>
+
+- 【强制】所有接口一律返回 `ApiResultDTO<T>`（四字段：`Integer code`、`String message`、`T data`、`List<ErrorInfo> errors`），禁止裸返回 `List` / `Entity` / `Map`。
+- 成功：`code=0 && message="success" && errors` 为空，`data` 承载数据；统一用静态工厂 `ApiResultDTO.success(data)` 构造，不散落手写。
+- 失败：`code=1`（默认；可按错误码细分业务码）`&& message="failed"`（默认值）`&& errors` 非空，`data=null`；统一用 `ApiResultDTO.fail(...)`。
+- 【强制】Controller 不自行 try/catch 拼响应壳——全局异常处理器 `@RestControllerAdvice` 统一兜底：业务异常映射对应错误码，未知异常统一映射 `SYSTEM_1000`。
+- 分页等复合数据的内层结构另行定义，外层壳不变。
+
+### ErrorInfo 与错误码
+
+- `ErrorInfo` 三字段：`String errCode`、`String msgCn`、`String msgEn`（双语文案与 Android 端 `values-en` 对齐）。
+- 【强制】errCode 全部集中定义在**单一来源**：推荐 `ErrorCode` 枚举（属性：errCode / 默认 msgCn / 默认 msgEn）；需要跨端共享时由构建导出 json，禁止两端各自硬编码字符串。
+- 错误码格式：`<功能前缀>_<4位数字>`（如 `LOGIN_1105`、`LYRIC_1201`、`SYSTEM_1000`），枚举内按功能模块分区并注释。
+- 【强制】系统类错误（`SYSTEM_` 前缀：数据库崩溃、依赖服务不可用等）的 `msgCn`/`msgEn` 必须是固定文案（如"系统繁忙，请稍后再试" / "System busy, please try again later"），不得把异常详情（堆栈 / SQL / 内部路径）返回给用户——详情一律 `log.error` 留档（安全规约：防信息泄露）。
+- 新增错误码属于接口契约变更，必须写入需求文档。
 
 ## 4. 命名与结构
 

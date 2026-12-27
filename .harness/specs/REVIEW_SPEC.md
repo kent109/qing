@@ -40,6 +40,8 @@ reviewer 应读取对应栈规范作为语义审查依据。
 | `REINVENTED-LOGIC` | 重新实现了项目已有组件/工具/样式（需求文档“既有实现与复用”已列出或同目录有明显先例），且无理由说明 | P2 |
 | `RESPONSIBILITY-BLOAT` | 新增职责被堆进既有类而未拆新协作类/助手类（机械 `CLASS-BLOAT` 未拦下的语义变体：拆散到多个既有类各加 <50 行、既有类已近 300 行仍继续堆） | P1（严重）/ P2（可优化） |
 | `TEST-PAIRING` | 新增/修改的 Service 方法或 Controller 接口在 diff 中无对应新增测试；bugfix 无回归测试（豁免情形见 backend-java.md §8.1，需文档注明） | P1 |
+| `API-SHELL-DRIFT` | 违反统一响应体规范（backend-java.md §3a）：接口裸返回 List/Entity/Map 而非 `ApiResultDTO<T>`；errCode 硬编码绕过 `ErrorCode` 枚举单一来源；系统类错误把异常详情（堆栈/SQL/内部路径）暴露给用户而非固定文案 | P1 |
+| `CONTROLLER-THIN` | Controller 不薄：方法体出现业务分支/数据加工/事务边界/直接调用 Repository，而非"校验→调用→包装"；或参数校验手写 if 判空链绕过 `@Valid` + Bean Validation（backend-java.md §3a） | P1 |
 
 语义规则命中 `P0` 或 `P1` → `semanticVerdict = fail`；仅 `P2` → `pass`。
 
