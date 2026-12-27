@@ -40,8 +40,13 @@ export default {
         });
 
         await ctx.tool.hook("execute.after", (event: ToolEvent) => {
-            // 优先用 after 事件自带的 input（若该版本提供），否则回退 before 阶段的记录
+            // 必须按工具名过滤：read/grep 的 input 里也有 path 字段（且常以
+            // 代码扩展名结尾），不过滤会把"读文件"误当成"编辑"触发度量门禁
+            // （2026-12-27 实证：read LrcFetcher.kt / grep review_gate.py 被拦）。
+            // tool 字段缺失的版本回退到 before 阶段的 pending 记录判定。
             const callID = String(event?.callID ?? "last");
+            if (!FILE_TOOLS.includes(event?.tool ?? "") && !pending.has(callID)) return;
+            // 优先用 after 事件自带的 input（若该版本提供），否则回退 before 阶段的记录
             const filePath = trackedPath(event?.input) ?? pending.get(callID);
             pending.delete(callID);
             if (!filePath) return;
