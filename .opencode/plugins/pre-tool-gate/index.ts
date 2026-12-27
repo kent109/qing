@@ -61,16 +61,23 @@ function isUnderApp(p: string): boolean {
 // harness 框架自身保护：.harness/** 对所有 agent 一律禁写
 //（含 coder 子代理；quick 模式也不放行）。门禁维护只在用户确认后的维护会话进行，
 // 模型遇拦截应上报用户，禁止自行修改门禁。
-// 窄口：.harness/deliverables/**（需求文档）放行——planner 回写文档并重跑 plan_gate
-// 是 harness 流程自身的环节。
+// 窄口（harness 流程自身的环节）：
+// 1. .harness/deliverables/**（需求文档）——planner 回写文档并重跑 plan_gate；
+// 2. .harness/sessions/ 下两个流程产物——review-semantic.json 供 reviewer 落盘
+//    语义审查结论（finalize 门禁依赖）、lessons_draft.md 供主会话写教训草稿。
+//    sentinel-state.json / quick-mode.flag 等门禁状态文件仍禁（禁止手动改门禁状态）。
+const SESSIONS_WRITABLE = new Set(["review-semantic.json", "lessons_draft.md"]);
+
 function isUnderHarness(p: string): boolean {
     const abs = isAbsolute(p) ? p : resolve(ROOT, p);
     const rel = relative(ROOT, abs);
     const parts = rel.split(sep);
     const top = parts[0];
-    if (top !== ".harness") return false;
-    if (top === ".harness" && parts[1] === "deliverables") return false;
-    return parts.length > 1;
+    if (top !== ".harness" && top !== ".claude") return false;
+    if (parts.length < 2) return true;
+    if (parts[1] === "deliverables") return false;
+    if (parts[1] === "sessions" && SESSIONS_WRITABLE.has(parts[2] ?? "")) return false;
+    return true;
 }
 
 function readSentinel(): Record<string, any> {

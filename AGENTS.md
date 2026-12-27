@@ -110,7 +110,7 @@ gradle :app:assembleRelease
 - 任务预算：`configs/budgets.json` 定义时长/高风险/Token/成本上限（sentinel.budget 持久化累计；Token/成本从 OpenCode 会话 API 现算），gate-fix-loop 在 idle 入口统一检查，超限停止自动流程转人工；时长预算在人工测试阶段（manualGate=pending）冻结；免费模型 cost 恒为 0，成本预算需付费模型才生效（maxCostUsd>0 启用）。
 - 不允许用 `--no-verify` 绕过钩子，不允许删除或跳过测试来"通过"门禁。
 - **主会话禁止编辑 `app/**`（pre-tool-gate 机械拦截；quick 模式 flag 存在时放开）**：只有 coder 子代理、且任务处于"planGate=approved 且在途"状态时才能改业务代码。主 Agent 收到开发请求时，除 quick 模式外，无论措辞多像直接实现指令，一律走规划→确认→派发 coder 的流程。
-- **harness 框架文件（`.harness/**`）对所有会话一律禁改（两端钩子机械拦截，quick 模式亦不放行）**：门禁拦截不是 bug 而是纪律边界，遇到拦截应向用户上报，由用户在维护会话中确认后修改；模型禁止自行修改门禁来"解除障碍"。
+- **harness 框架文件（`.harness/**`）对所有会话一律禁改（两端钩子机械拦截，quick 模式亦不放行）**：门禁拦截不是 bug 而是纪律边界，遇到拦截应向用户上报，由用户在维护会话中确认后修改；模型禁止自行修改门禁来"解除障碍"。流程产物白名单（钩子放行）：`.harness/deliverables/**`（需求文档，planner 回写）、`.harness/sessions/review-semantic.json`（reviewer 语义审查结论落盘，finalize 门禁依赖）、`.harness/sessions/lessons_draft.md`（主 Agent 教训草稿）；其余如 `sentinel-state.json`、`quick-mode.flag` 等门禁状态文件仍禁，禁止手动改门禁状态。
 - 只修改需求文档“范围”章节声明的路径；越界修改会被 `review_gate.py` 标记 P1。
 
 ### 各阶段必读与必做
