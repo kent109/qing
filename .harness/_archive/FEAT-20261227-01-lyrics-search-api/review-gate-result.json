@@ -1,0 +1,81 @@
+{
+  "phase": "finalize",
+  "taskId": "FEAT-20261227-01-lyrics-search-api",
+  "overall": "pass",
+  "mechanicalVerdict": "pass",
+  "semanticVerdict": "pass",
+  "lite": false,
+  "findings": [
+    {
+      "id": "R-001",
+      "severity": "P2",
+      "file": "app/backend/src/main/java/com/gemform/qing/infrastructure/lyricfetcher/LrclibSourceAdapter.java",
+      "line": 80,
+      "ruleId": "ROBUSTNESS-URL-JOIN",
+      "message": "buildSearchUri 用 UriComponentsBuilder.fromUriString(baseUrl).path(\"/api/search\") 拼接，base-url 带尾斜杠会拼出 //api/search。",
+      "evidence": "LrclibSourceAdapter.java:79-80；AdapterTest 的 baseUrl 无尾斜杠，未覆盖该场景。",
+      "status": "fixed"
+    },
+    {
+      "id": "R-002",
+      "severity": "P2",
+      "file": "app/backend/src/main/java/com/gemform/qing/application/lyric/LyricsSearchServiceImpl.java",
+      "line": 45,
+      "ruleId": "AI-SLOP-NOISE",
+      "message": "resolveSource() 的 orElseThrow 分支实际不可达（构造器已校验）。",
+      "evidence": "LyricsSearchServiceImpl.java:23-28 与 41-47。",
+      "status": "accepted"
+    },
+    {
+      "id": "R-003",
+      "severity": "P2",
+      "file": "app/backend/src/main/java/com/gemform/qing/interfaces/common/GlobalExceptionHandler.java",
+      "line": 51,
+      "ruleId": "SECURITY-LOG-BODY",
+      "message": "log.error 打印完整 cause 链，上游响应正文可能入日志（低风险）。",
+      "evidence": "GlobalExceptionHandler.java:48-54、LrclibSourceAdapter.java:66-75。",
+      "status": "accepted"
+    },
+    {
+      "id": "R-004",
+      "severity": "P2",
+      "file": "app/backend/src/test/java/com/gemform/qing/interfaces/lyric/LyricsControllerTest.java",
+      "line": 1445,
+      "ruleId": "TEST-WEAK-ASSERTION",
+      "message": "limit 越界用例的 stub 是死代码，CommonParameterException 的 HTTP 分支未被覆盖。",
+      "evidence": "LyricsControllerTest.java:1445-1459、LyricsSearchServiceImplTest.java:1062-1071。",
+      "status": "fixed"
+    },
+    {
+      "id": "R-005",
+      "severity": "P2",
+      "file": ".harness/deliverables/features/FEAT-20261227-01-lyrics-search-api.md",
+      "line": 126,
+      "ruleId": "DOC-INCONSISTENCY",
+      "message": "文档测试清单仍写 MockRestServiceServer，实现为 JDK HttpServer。",
+      "evidence": "文档第 59/126 行与 A-7；实现 LrclibSourceAdapterTest。",
+      "status": "fixed"
+    },
+    {
+      "id": "R-006",
+      "severity": "P2",
+      "file": "app/backend/src/main/java/com/gemform/qing/interfaces/common/GlobalExceptionHandler.java",
+      "line": 56,
+      "ruleId": "DESIGN-SIDE-EFFECT",
+      "message": "Exception 兜底把 NoResourceFoundException 升级为 500，改变既有 404 语义。",
+      "evidence": "GlobalExceptionHandler.java:56-61。",
+      "status": "fixed"
+    },
+    {
+      "id": "R-007",
+      "severity": "P2",
+      "file": "app/backend/src/main/java/com/gemform/qing/interfaces/common/ApiResultDTO.java",
+      "line": 6,
+      "ruleId": "NAMING-ABBREVIATION",
+      "message": "ApiResultDTO 命名与 §4 缩写全大写规则冲突，但 §3a 明文如此，不改。",
+      "evidence": "backend-java.md 第 75/77 行与第 94 行。",
+      "status": "accepted"
+    }
+  ],
+  "finishedAt": "2026-12-27T16:11:23+08:00"
+}

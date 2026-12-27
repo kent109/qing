@@ -1,0 +1,58 @@
+{
+  "taskId": "FEAT-20261227-01-lyrics-search-api",
+  "archivedAt": "2026-12-27T18:26:42+08:00",
+  "gitCommit": "0a165df",
+  "sourceDoc": ".harness\\deliverables\\features\\FEAT-20261227-01-lyrics-search-api.md",
+  "gateVerdicts": {
+    "reviewGate": "passed",
+    "testGate": "passed",
+    "buildGate": "passed"
+  },
+  "artifacts": [
+    "app\\backend\\target\\qing-0.0.1-SNAPSHOT.jar"
+  ],
+  "buildHistory": [
+    {
+      "finishedAt": "2026-12-27T18:21:40+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261227-182134.log"
+    },
+    {
+      "finishedAt": "2026-12-27T18:21:33+08:00",
+      "overall": "passed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "passed",
+          "exitCode": 0
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261227-182127.log"
+    },
+    {
+      "finishedAt": "2026-12-27T18:20:04+08:00",
+      "overall": "failed",
+      "stages": [
+        {
+          "name": "backend",
+          "status": "failed",
+          "exitCode": 1
+        }
+      ],
+      "logPath": ".harness\\logs\\build-20261227-182001.log"
+    }
+  ],
+  "files": [
+    "FEAT-20261227-01-lyrics-search-api.md",
+    "review-gate-result.json",
+    "review-semantic.json",
+    "test-gate-result.json"
+  ]
+}

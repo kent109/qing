@@ -32,3 +32,11 @@ spring:
 qing:
   git:
     commit: ${git.commit.id.abbrev:unknown}
+  lyrics:
+    default-source-id: lrclib
+    sources:
+      - id: lrclib
+        base-url: "https://lrclib.net"
+        connect-timeout: 15s
+        read-timeout: 30s
+        user-agent: "Qing/1.0 (lyrics-search-proxy)"
