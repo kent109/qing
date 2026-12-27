@@ -29,6 +29,49 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # .harness/scripts/ -> 项目根
 CONFIG_PATH = ROOT / ".harness/configs/build_stages.json"
+DEPLOY_CONFIG = ROOT / ".harness/configs/deploy_targets.json"
+
+
+def stop_running_services(stages: list[dict], log_fh) -> list[dict]:
+    """打包前停止 deploy_gate 登记的本地调试服务。
+
+    背景（两次实证的卡点）：deliver.py --preview 启动的调试实例会锁住
+    target/*.jar，下一次 mvn clean 第一步就删不掉产物导致打包失败；
+    而沙箱白名单不含 taskkill，模型无法自行终止进程。
+    deploy_gate 的 stop_existing 在部署阶段才执行，永远晚于打包——
+    所以必须在打包前主动清理。
+
+    安全边界：PID 只来自 harness 自己登记的 pid 文件
+    （deploy_targets.json 的 pidFile），不接受外部传入，杜绝误杀
+    IDE 语言服务等非 harness 进程。"""
+    if not DEPLOY_CONFIG.exists():
+        return []
+    try:
+        targets = json.loads(DEPLOY_CONFIG.read_text(encoding="utf-8")).get("targets", [])
+    except (json.JSONDecodeError, OSError):
+        return []
+    pid_by_name = {t.get("name"): t.get("pidFile") for t in targets if t.get("pidFile")}
+
+    from deploy_gate import stop_existing, _pid_alive
+
+    stopped: list[dict] = []
+    for stage in stages:
+        rel = pid_by_name.get(stage["name"])
+        if not rel:
+            continue
+        pid_file = ROOT / rel
+        pid = None
+        if pid_file.exists():
+            try:
+                pid = int(pid_file.read_text().strip())
+            except ValueError:
+                pid = None
+        stop_existing(pid_file)
+        alive = pid is not None and _pid_alive(pid)
+        entry = {"target": stage["name"], "pid": pid, "stopped": pid is not None and not alive}
+        stopped.append(entry)
+        log_fh.write(f"[pre-stop] {stage['name']}: pid={pid} stopped={entry['stopped']}\n")
+    return stopped
 
 
 def changed_files() -> list[str]:
@@ -367,6 +410,7 @@ def main() -> int:
             f"selection={meta.get('mode')} selected={[s['name'] for s in selected]} "
             f"skipped={meta.get('skippedStages', [])}\n"
         )
+        stopped_services = stop_running_services(selected, log_fh)
         for stage in selected:
             res = run_stage(stage, log_fh)
             results.append(res)
@@ -388,6 +432,7 @@ def main() -> int:
         "finishedAt": finished_at,
         "logPath": str(log_path.relative_to(ROOT)),
         "stages": results,
+        "stoppedServices": stopped_services,
         "artifacts": [a for r in results for a in r["artifacts"]],
     }
     print(json.dumps(output, indent=2))
