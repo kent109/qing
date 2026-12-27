@@ -83,6 +83,14 @@
 
 ## 8. 单元测试规约（JUnit 5）
 
+### 8.1 覆盖要求（强制）
+
+- 【强制】**需求开发必须新增测试用例**：新增或修改的 Service 方法、Controller 接口，必须在同一次 diff 中新增对应测试（TEST-PAIRING，reviewer 按 diff 做实现/测试配对检查，新增实现无新增测试记 P1）。
+- 【强制】**bugfix 必须补回归测试**：修复类变更至少新增一条覆盖修复场景的测试（先证 bug 存在，再证已修复）。
+- 纯 DTO/常量/配置类变更可豁免配对，但需在需求文档"文件变更清单"中注明。
+
+### 8.2 写法规约
+
 - 测试类与被测类同包，命名 `XxxTest`；方法名表达"场景_期望"（`findAll_whenEmpty_returnsEmptyList`）。
 - 一个测试方法只验证一个行为，结构 given / when / then 三段分明。
 - 断言用 AssertJ（`assertThat`），禁止 `assertTrue(x.equals(y))` 这类失败信息为空的弱断言。
