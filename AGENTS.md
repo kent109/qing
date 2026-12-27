@@ -123,7 +123,7 @@ gradle :app:assembleRelease
 
 **测试**：读 `specs/TEST_SPEC.md`；由 `verifier` 执行 `scripts/test_gate.py`，按 `changeRoots` 自动选栈；`failed` 或 `not_run` 同等阻断，不允许静默跳过。
 
-**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。`build_debug.py` 按本次 diff 命中各 stage `sourceRoots` 只构建受影响栈（无栈级命中回退全量，`--all` 强制全量），人工返工只改 Android 时不再重跑三栈。编译错误由 `coder` 修复，环境类错误直接转人工。
+**打包**：执行 `hooks/post_task.py --task-id <ID> --doc-path <doc>`；退出码非零即失败。前置校验 `planGate=approved` 且 `testGate=passed`（pending/failed 均拒绝，测试必须先于打包）。`build_debug.py` 按本次 diff 命中各 stage `sourceRoots` 只构建受影响栈（无栈级命中回退全量，`--all` 强制全量），人工返工只改 Android 时不再重跑三栈。**调试实例锁产物（如 Windows 下 jar 被占用）无需人工处理**：build_debug 打包前会自动停止 deploy_gate 登记的调试实例，也可单独执行 `python .harness/scripts/stop_service.py`（白名单内，按 pid 文件精准停止）。编译错误由 `coder` 修复，环境类错误直接转人工。
 
 **人工本地测试**：打包通过后执行 `scripts/deliver.py --task-id <ID> --preview`（本机 debug 部署，不归档不提交），请用户人工测试；结论经 `scripts/manual_gate.py --approve`（通过）或 `--reject --note "问题"`（不通过，写 `pending_manual_failure.md` 回 coder 修复）登记到 `manualGate`。**--reject 后必须先回写需求文档**：把用户指出的问题修订进文档对应章节（验收标准/范围），重跑 `plan_gate.py` 使修订获得批准，再派 coder 修复——pending 文件是瞬态反馈，文档才是验收标准的唯一事实来源，不回写则门禁校验的仍是旧标准。会话中用户对需求的补充、修正、新约束，同样由 planner 回写文档后再继续流程。
 
