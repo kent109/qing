@@ -6,6 +6,9 @@
 
 // 状态注入插件：在每次模型请求的 system 上下文中注入 current_state.md 摘要与
 // sentinel 门禁状态摘要，并在压缩前注入必须保留的规则，帮助会话理解当前任务状态。
+// 另注册 read 观察钩子，维护"本会话已读文件清单"注入 system——
+// 整文件内容已在上下文中时重复整读是纯浪费（token 量化实证：单会话 15 次
+// 同参数重复读取，多为长会话上下文被压缩后模型失忆重读）。
 
 // @ts-ignore - 项目未安装 @types/node；opencode 用 Bun 加载插件，node 内置模块运行时可用
 import { readFileSync, existsSync } from "node:fs";
@@ -14,6 +17,9 @@ import { join } from "node:path";
 
 type SessionCtx = {
     session: {
+        hook: (name: string, cb: (event: any) => Promise<void> | void) => Promise<void> | void;
+    };
+    tool?: {
         hook: (name: string, cb: (event: any) => Promise<void> | void) => Promise<void> | void;
     };
 };
@@ -122,6 +128,44 @@ function buildCurrentStateDigest(): string | null {
     return truncate(raw.trim(), MAX_STATE_CHARS, "current_state.md");
 }
 
+// ── 已读文件跟踪（按会话分桶，有界）────────────────────────────
+// 插件实例可能被主会话与 coder 子代理共享，按 sessionID 分桶互不污染；
+// 清单有上限，防止注入本身把 system 撑大。
+const MAX_READ_LIST = 24;
+const readLists = new Map<string, string[]>(); // sessionID -> 最近读过的路径（新在前）
+
+function relativize(p: string): string {
+    const norm = p.replace(/\\/g, "/");
+    const rootNorm = ROOT.replace(/\\/g, "/");
+    return norm.startsWith(rootNorm) ? norm.slice(rootNorm.length + 1) : norm;
+}
+
+function recordRead(sessionID: string, rawPath: unknown): void {
+    if (typeof rawPath !== "string" || !rawPath.trim()) return;
+    const key = sessionID || "default";
+    let list = readLists.get(key);
+    if (!list) {
+        list = [];
+        readLists.set(key, list);
+    }
+    const rel = relativize(rawPath.trim());
+    const idx = list.indexOf(rel);
+    if (idx >= 0) list.splice(idx, 1);
+    list.unshift(rel);
+    if (list.length > MAX_READ_LIST) list.length = MAX_READ_LIST;
+}
+
+function buildReadListDigest(sessionID: string): string | null {
+    const list = readLists.get(sessionID || "default");
+    if (!list || list.length === 0) return null;
+    return (
+        "【已读文件清单】以下文件本会话已完整读取，整文件内容仍在上下文中：\n" +
+        list.map((p) => `- ${p}`).join("\n") +
+        "\n需要细节时先回忆上下文，或用 Grep 定位行号后带 offset/limit 局部读取；" +
+        "禁止对以上文件再次发起整文件读取。"
+    );
+}
+
 function buildRuntimeInjection(): string {
     const parts: string[] = [PRIORITY_DECLARATION];
     const sentinel = buildSentinelDigest();
@@ -151,9 +195,25 @@ export default {
         SENTINEL_PATH = join(SESSIONS, "sentinel-state.json");
         AGENTS_MD_PATH = join(ROOT, "AGENTS.md");
 
+        // read 观察钩子：维护已读文件清单（execute.after 对 read 也能拿到
+        // input.path，metrics-gate 误拦 read 的事故已实证该字段可达）
+        if (typeof (ctx as any)?.tool?.hook === "function") {
+            await (ctx as any).tool.hook("execute.after", (event: any) => {
+                if (String(event?.tool ?? "").toLowerCase() !== "read") return;
+                const p = event?.input?.path ?? event?.input?.filePath ?? event?.input?.file_path;
+                recordRead(String(event?.sessionID ?? ""), p);
+            });
+        }
+
         // 压缩前：把 AGENTS.md 核心规则 + 门禁状态 + 优先级声明注入压缩上下文。
         // V2 compaction 事件载体未在文档中明确，防御性兼容 context/output.context 两种位置
         await ctx.session.hook("compaction", (event: any) => {
+            // 压缩后旧内容已不在上下文，对应会话的已读清单必须清空——
+            // 保留会把模型引向"已读不用再读"的错误结论，反而加重失忆重读
+            const sid = String(event?.sessionID ?? event?.session?.id ?? "");
+            if (sid) readLists.delete(sid);
+            else readLists.clear();
+
             const target = event?.context ?? event?.output?.context;
             if (!Array.isArray(target)) return;
 
@@ -184,7 +244,9 @@ export default {
         await ctx.session.hook("context", (event: any) => {
             const system = event?.system;
             if (!Array.isArray(system)) return;
-            pushSystemText(system, buildRuntimeInjection());
+            const runtime = buildRuntimeInjection();
+            const readList = buildReadListDigest(String(event?.sessionID ?? ""));
+            pushSystemText(system, readList ? `${runtime}\n\n${readList}` : runtime);
         });
     },
 };
