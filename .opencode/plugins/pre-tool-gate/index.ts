@@ -58,6 +58,21 @@ function isUnderApp(p: string): boolean {
     return parts[0] === "app" && parts.length > 1;
 }
 
+// harness 框架自身保护：.harness/** 与 .claude/** 对所有 agent 一律禁写
+//（含 coder 子代理；quick 模式也不放行）。门禁维护只在用户确认后的维护会话进行，
+// 模型遇拦截应上报用户，禁止自行修改门禁。
+// 窄口：.harness/deliverables/**（需求文档）放行——planner 回写文档并重跑 plan_gate
+// 是 harness 流程自身的环节。
+function isUnderHarness(p: string): boolean {
+    const abs = isAbsolute(p) ? p : resolve(ROOT, p);
+    const rel = relative(ROOT, abs);
+    const parts = rel.split(sep);
+    const top = parts[0];
+    if (top !== ".harness" && top !== ".claude") return false;
+    if (top === ".harness" && parts[1] === "deliverables") return false;
+    return parts.length > 1;
+}
+
 function readSentinel(): Record<string, any> {
     try {
         return JSON.parse(readFileSync(join(ROOT, SENTINEL_REL), "utf-8"));
@@ -97,6 +112,12 @@ export default {
                         }
                     }
 
+                    // harness 自身保护：所有 agent（含 coder）一律 deny，quick 亦不放行
+                    if (action === "edit" && resources.some(isUnderHarness)) {
+                        event.effect = "deny";
+                        return;
+                    }
+
                     if (action === "shell") {
                         const command = resources.join(" ");
                         if (!command.trim()) return;
@@ -133,6 +154,16 @@ export default {
             // ── app/** 编辑拦截 ──────────────────────────────────────────
             if (EDIT_TOOLS.has(tool)) {
                 const paths = collectEditPaths(args);
+
+                // harness 框架自身保护：所有 agent 一律拒绝（quick 亦不放行）
+                if (paths.some(isUnderHarness)) {
+                    throw new Error(
+                        "pre-tool-gate: harness 框架文件（.harness/**、.claude/**）不允许在本会话修改" +
+                        "（所有 agent 均不可，quick 模式亦不放行）。" +
+                        "门禁拦截不是 bug，是纪律边界：请向用户上报，由用户在维护会话中确认后修改。"
+                    );
+                }
+
                 if (paths.some(isUnderApp)) {
                     // quick 模式：用户确认后临时放开主会话直改 app/**
                     if (quickModeActive()) {

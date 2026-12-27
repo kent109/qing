@@ -1,7 +1,15 @@
 {
   "permissions": {
-    "defaultMode": "acceptEdits",
+    "defaultMode": "bypassPermissions",
+    "additionalDirectories": [
+      "C:\\Users\\Administrator\\AppData\\Roaming\\npm",
+      "C:\\Users\\Administrator\\.local\\bin",
+      "C:\\Users\\Administrator\\.m2",
+      "C:\\Program Files"
+    ],
     "allow": [
+      "Bash(where *)",
+      "Bash(which *)",
       "Bash(git *)",
       "Bash(gradle *)",
       "Bash(mvn *)",
@@ -10,7 +18,24 @@
       "Bash(python *)",
       "Bash(python3 *)",
       "Bash(npm *)",
-      "Bash(pip *)"
+      "Bash(pip *)",
+      "Bash(cd *)",
+      "Bash(mkdir *)",
+      "Bash(ls *)",
+      "Bash(pwd)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(echo *)",
+      "Bash(find *)",
+      "Bash(grep *)",
+      "Bash(sed *)",
+      "Bash(awk *)",
+      "Bash(touch *)",
+      "Bash(cp *)",
+      "Bash(mv *)",
+      "Bash(unzip *)",
+      "Bash(tar *)"
     ]
   },
   "hooks": {
@@ -19,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/session_start.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_start.py\""
           }
         ]
       }
@@ -30,7 +55,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/pre_edit.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre_edit.py\""
           }
         ]
       },
@@ -39,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/pre_bash.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre_bash.py\""
           }
         ]
       }
@@ -50,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/post_edit.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/post_edit.py\""
           }
         ]
       }
@@ -60,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/stop.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop.py\""
           }
         ]
       }
