@@ -21,6 +21,9 @@
 
 - 【强制】新文件动手前 Glob 同类实现找既有层归属；创建新顶层包必须在需求文档"范围"章节声明。
 - 包名全小写单数；一个包内类职责同质；层内再按业务域建子包（如 `domain/lyric/`）。
+- **第三级角色子包（规模触发，非一刀切）**：主结构始终是 `层/业务域/类`；单域包内类数 > 8 或出现混杂角色时，才建角色子包——如 `interfaces/lyric/dto/`（接口出入参）、`domain/lyric/exception/`（异常）、`domain/lyric/enums/`（领域枚举）、`domain/lyric/model/`（聚合与值对象）。
+- **归属原则（跟随使用方）**：接口 DTO 归对应业务域包，跨域共享的才进 `common/`（先例：`interfaces/common/` 的 ApiResultDTO / ErrorCode / GlobalExceptionHandler）；领域枚举进所在领域包，全局枚举进 common。
+- 【强制】**禁止新建全局顶级类型包**（`dto/`、`vo/`、`entity/`、`enums/` 等 type-first 组织）——按类型分包会把一个功能的代码切散到多个顶级包，破坏包即模块的边界与 §6 依赖方向约束；类型视角通过第三级角色子包与命名约定（DTO 后缀等）满足。
 - **拆分优先**：既有类净增有效行 >50 行（CLASS-BLOAT 拦截）或新增独立职责时必须新建协作类（如 `XxxHelper` / `XxxFormatter` 归入对应层或 `service/`），原类只做接线。既有类允许少量修改用 `XxxHelper` 命名，不新建"上帝 Service"。
 - **格式化**：Spotless + google-java-format AOSP（`mvn -q spotless:check` 门禁检查，`mvn spotless:apply` 修复）；禁止手改缩进/把多行拼成一行（CODE_SPEC §7）。
 
