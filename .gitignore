@@ -80,3 +80,6 @@ app/backend/build/
 app/backend/target/
 app/android/app/build/
 app/frontend/dist/
+
+# 应用运行时日志（logback logging.file.path 相对后端 cwd 落盘）
+app/backend/logs/
