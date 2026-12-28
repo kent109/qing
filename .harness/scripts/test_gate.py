@@ -231,7 +231,9 @@ def main() -> int:
         json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    update_sentinel(lambda s: s.update(testGate=overall) or s)
+    # 登记任务变更集到 sentinel：git_commit_push 的白名单暂存以此作为提交范围
+    # 的唯一事实来源（此前该字段从未被写入，deploy_gate 一直靠 git diff 回退）
+    update_sentinel(lambda s: s.update(testGate=overall, changedFiles=files) or s)
 
     write_failure(results, args.task_id)
     print(json.dumps({"overall": overall}, ensure_ascii=False))

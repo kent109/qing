@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 
 """
-git_commit_push.py — 安全 commit + push
+git_commit_push.py — 安全 commit + push（白名单暂存）
 
 前置校验:
   1. 当前目录是 git 仓库
   2. 配置了 remote
   3. 当前分支不在保护分支列表中
-  4. 工作区有变更（否则无提交内容，直接跳过 commit）
+  4. sentinel.changedFiles 已登记（提交范围的唯一事实来源，缺失即拒绝）
   5. 敏感文件不在待提交列表中
+
+提交范围（铁律）：只提交任务自身产物——
+  a. sentinel.changedFiles（任务的产品代码变更集）
+  b. 任务流程产物：deliverables/<taskId>.md、_archive/ 归档产物、specs/LESSONS.md
+工作区中非任务改动（其他在途任务、本地临时文件）一律留在工作区，
+暂存后出现白名单外文件立即 deny（fail-closed）。
 
 用法:
     python git_commit_push.py --message "feat: xxx" --task-id FEAT-...
@@ -82,6 +88,13 @@ def deny(reason: str) -> None:
 
 def preflight() -> str:
     """返回当前分支名；任何前置校验失败直接 deny。"""
+    if (ROOT / ".harness/sessions/quick-mode.flag").exists():
+        deny(
+            "quick 模式生效中：本脚本按 sentinel 任务白名单提交，与 quick 的"
+            "手动清单提交语义不匹配。请按 AGENTS.md quick 流程手动"
+            " git add <明确文件清单> 提交。"
+        )
+
     r = run(["git", "rev-parse", "--is-inside-work-tree"])
     if r.returncode != 0:
         deny("当前目录不是 git 仓库，无法提交。")
@@ -102,11 +115,89 @@ def preflight() -> str:
     return branch
 
 
-def stage_files() -> list[str]:
-    """git add -A 并返回暂存的文件列表。"""
-    run(["git", "add", "-A"])
+def load_changed_files() -> list[str]:
+    """sentinel.changedFiles —— 任务产品代码变更集（唯一事实来源）。
+    不做任何 git diff 回退：回退等于把非任务改动卷进提交，正是本脚本要防的。"""
+    sentinel_path = ROOT / ".harness/sessions/sentinel-state.json"
+    if not sentinel_path.exists():
+        deny("sentinel 不存在，无法确定任务变更集，拒绝提交（quick 模式请手动按清单提交）。")
+    try:
+        s = json.loads(sentinel_path.read_text(encoding="utf-8"))
+    except ValueError:
+        deny("sentinel-state.json 无法解析，拒绝提交。")
+    v = s.get("changedFiles")
+    if isinstance(v, list):
+        raw = [str(x) for x in v if str(x).strip()]
+    elif isinstance(v, str) and v.strip():
+        raw = [v.strip()]
+        if raw[0].startswith("["):
+            try:
+                raw = [str(x) for x in json.loads(raw[0])]
+            except json.JSONDecodeError:
+                pass
+    else:
+        raw = []
+    if not raw:
+        deny(
+            "sentinel.changedFiles 未登记任务变更集，拒绝提交。\n"
+            "提交范围必须是显式声明的清单（防止卷入工作区非任务改动）；"
+            "请先由 coder/planner 阶段登记 changedFiles 再交付。"
+        )
+    return [f.strip().replace("\\", "/").lstrip("/") for f in raw if f.strip()]
+
+
+def build_allow_rules(task_id: str) -> tuple[set, list[str]]:
+    """返回 (精确文件白名单, 前缀白名单)。流程产物按需存在才入清单。"""
+    exact = set(load_changed_files())
+    for sub in ("features", "bugfixes"):
+        p = ROOT / f".harness/deliverables/{sub}/{task_id}.md"
+        if p.exists():
+            exact.add(str(p.relative_to(ROOT)).replace("\\", "/"))
+    lessons = ROOT / ".harness/specs/LESSONS.md"
+    if lessons.exists():
+        exact.add(str(lessons.relative_to(ROOT)).replace("\\", "/"))
+    # 归档产物：finalize_task 在 commit 前刚写入 _archive/（含本任务目录），
+    # 新增文件必然来自本次 finalize，按前缀放行
+    return exact, [".harness/_archive/"]
+
+
+def stage_and_verify(exact: set, prefixes: list[str]) -> list[str]:
+    """清空暂存区后按白名单逐文件 add，再 fail-closed 校验暂存集。"""
+    # 清掉历史残留的暂存（此前 add -A 时代可能留下半暂存状态）；不动工作区
+    run(["git", "reset"])
+    staged_skipped: list[str] = []
+    for f in sorted(exact):
+        r = run(["git", "add", "--", f])
+        if r.returncode != 0:
+            if not (ROOT / f).exists():
+                # changedFiles 里登记、磁盘上已不存在的路径：若是被任务删除的
+                # 既有文件，上面 add 已暂存其删除；add 失败说明它从未被跟踪，
+                # 无删除可暂存，跳过即可
+                staged_skipped.append(f)
+                continue
+            deny(f"git add 失败: {f}\n{r.stderr}")
+
     r = run(["git", "diff", "--cached", "--name-only"])
-    return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    staged = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    if staged_skipped:
+        print(f"[INFO] 跳过 {len(staged_skipped)} 个不存在且未被跟踪的路径: {staged_skipped}")
+
+    bad = [
+        f for f in staged
+        if f not in exact and not any(f.startswith(p) for p in prefixes)
+    ]
+    if bad:
+        deny(
+            "暂存区出现任务白名单外的文件（fail-closed），请检查后重新交付:\n"
+            + "\n".join(bad)
+        )
+    return staged
+
+
+def uncommitted_leftovers() -> list[str]:
+    """提交后仍留在工作区的变更（应全部是非任务改动）。"""
+    r = run(["git", "status", "--porcelain"])
+    return [l for l in r.stdout.splitlines() if l.strip()]
 
 
 def check_secrets(files: list[str]) -> None:
@@ -119,15 +210,25 @@ def check_secrets(files: list[str]) -> None:
 
 
 def commit_and_push(message: str, task_id: str) -> None:
-    files = stage_files()
+    exact, prefixes = build_allow_rules(task_id)
+    files = stage_and_verify(exact, prefixes)
     if not files:
-        print("[SKIP] 工作区无变更，无需 commit。")
+        print("[SKIP] 白名单范围内无变更，无需 commit。")
     else:
         check_secrets(files)
         r = run(["git", "commit", "-m", f"{message} [{task_id}]"])
         if r.returncode != 0:
             deny(f"git commit 失败:\n{r.stderr}")
-        print(f"[OK] 已提交 {len(files)} 个文件。")
+        print(f"[OK] 已提交 {len(files)} 个文件（范围=任务变更集+流程产物）。")
+
+    leftovers = uncommitted_leftovers()
+    if leftovers:
+        print(
+            f"[INFO] 以下 {len(leftovers)} 个变更留在工作区、未随任务提交"
+            "（应为非本任务改动，请自行处理）:"
+        )
+        for l in leftovers[:30]:
+            print(f"  {l}")
 
     # 注意：不要覆写 sentinel.changedFiles —— 那是任务的产品代码变更集，
     # deploy_gate 依赖它匹配部署目标；这里覆写会让部署静默 not_applicable（假绿）

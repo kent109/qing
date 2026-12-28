@@ -60,7 +60,7 @@ gradle :app:assembleRelease
 │   ├── finalize_task.py      归档入口（四态 + 证据校验）
 │   ├── manual_gate.py        人工本地测试门禁登记（approve/reject）
 │   ├── approve_cmd.py        pre_tool ask 级命令白名单批准登记
-│   ├── git_commit_push.py    安全 commit + push
+│   ├── git_commit_push.py    安全 commit + push（白名单暂存：只提交 sentinel.changedFiles + 任务流程产物，白名单外文件 fail-closed 拒绝）
 │   ├── deploy_gate.py        按技术栈拆分部署
 │   ├── deliver.py            交付编排（preview：仅部署；全量：finalize → commit/push → deploy）
 │   ├── quick_mode.py         quick 直改通道开关（--status/--on --confirm/--preview/--off，无 TTL，显式复位）
@@ -99,7 +99,7 @@ gradle :app:assembleRelease
   2. 用户确认后执行 `python .harness/scripts/quick_mode.py --on --confirm --note "<原因>"`（不带 `--confirm` 脚本会拒绝）；
   3. 期间主会话可直接编辑 `app/**`（opencode pre-tool-gate 识别 flag 放行；其他 IDE 本来无钩子），不建需求文档、不跑 review/test/build/plan 门禁；
   4. 改完运行 `python .harness/scripts/quick_mode.py --preview`：自动 `build_debug.py` 栈感知打包 + `deploy_gate.py --env debug` 部署，供用户人工验证；
-  5. **用户明确验证通过前禁止 commit/push**；用户验过并回复通过后，**由 Agent 执行提交**（用户无需手敲 git）：按明确文件清单 `git add <具体文件>` → commit → push（禁止全量 add，不要用会全量 add 的 `git_commit_push.py`）；
+  5. **用户明确验证通过前禁止 commit/push**；用户验过并回复通过后，**由 Agent 执行提交**（用户无需手敲 git）：按明确文件清单 `git add <具体文件>` → commit → push（禁止全量 add；quick 无任务上下文，不要用 `git_commit_push.py`，其 sentinel 白名单校验会拒绝）；
   6. 收尾时（提交完成或放弃任务）**由 Agent 执行** `python .harness/scripts/quick_mode.py --off` 复位——IDE 不会自动重置，也无需用户手动敲命令。flag 无 TTL：中断后保留（不入库不脏工作区），恢复后可继续；若 Agent 漏掉，下次开工 `--status` 会看到残留，须先与用户确认延续或复位，绝不允许让后续任务悄悄绕开 harness。
 - quick 模式只跳过流程，不跳过安全红线：敏感文件/密钥不入库、保护分支不直推、commit 只含明确列出的文件。
 
@@ -129,7 +129,7 @@ gradle :app:assembleRelease
 
 **归档与交付**：manualGate = approved 后、执行交付前，主 Agent 将本次任务教训提炼 1-3 条（症状→根因→规则，格式见 `specs/LESSONS.md`）写入 `.harness/sessions/lessons_draft.md`（可选但强烈推荐）；四态就绪（review/test/build = passed 且 manualGate = approved）后执行 `scripts/deliver.py --task-id <ID> --env debug`，依次完成归档 → commit/push → debug 部署，失败即短路（finalize 会把 lessons_draft.md 累积到 `specs/LESSONS.md` 并随任务归档）。生产部署需手动 `--env production`，且 `sentinel.productionDeployApproved == true`。归档保留策略（`configs/archive.json`）：超量（>200）或超龄（>180 天）的旧归档不直接删除，由 `archive.py` 移入 `.harness/_archive_evicted/` 备份（gitignored，首次淘汰才创建）；需要时运行 `python .harness/scripts/archive.py --restore <taskId>` 拉回 `_archive/`。
 
-**git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。
+**git 操作**：遵守 `policies/branch_guard.md` 的决策表；`git_commit_push.py` 会二次检查 git 仓库、remote、保护分支和敏感文件。**提交范围铁律**：无论标准流程还是 quick 模式，commit 只含 agent 本任务修改的文件（标准流程=sentinel.changedFiles+流程产物，quick=手动明确清单）；工作区中原有的非任务改动一律留在工作区，禁止顺手一起提交。
 
 ### 与插件的关系
 `.opencode/plugins/` 负责“在什么时机调用门禁”：`gate-consumer` 拦截门禁脚本调用并消费退出码，`gate-fix-loop` 在会话 idle 时检测失败并注入修复循环，`state-injector` 在会话开始时注入 `current_state.md` 和 `sentinel` 关键字段。插件不替代脚本的业务判定——过/不过由 Python 脚本的退出码决定。
