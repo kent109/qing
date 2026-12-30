@@ -76,6 +76,21 @@ def solidify_lessons(task_id: str) -> None:
 
     LESSONS_DRAFT.unlink()
 
+    # 容量纪律：LESSONS.md 会被规划阶段全量读入，条目超限先警告提示合并
+    # （不阻断交付——教训簿记不应卡住任务收尾；合并动作由主 Agent 按
+    # AGENTS.md 归档交付纪律执行：合并同类项/淘汰低频条目，旧条目本质
+    # 都在 _archive/*/lessons.md 中可回溯）
+    if LESSONS.exists():
+        count = sum(
+            1 for line in LESSONS.read_text(encoding="utf-8").splitlines()
+            if line.startswith("## ")
+        )
+        if count > 50:
+            print(
+                f"[WARN] LESSONS.md 已达 {count} 条（上限 50），请在下次交付前"
+                "合并同类项/淘汰低频条目——规划阶段全量读入的成本随条目线性增长"
+            )
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
