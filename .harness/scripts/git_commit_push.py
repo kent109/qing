@@ -7,17 +7,21 @@ git_commit_push.py — 安全 commit + push（白名单暂存）
   1. 当前目录是 git 仓库
   2. 配置了 remote
   3. 当前分支不在保护分支列表中
-  4. sentinel.changedFiles 已登记（提交范围的唯一事实来源，缺失即拒绝）
+  4. 标准流程：sentinel.changedFiles 已登记（提交范围的唯一事实来源，缺失即拒绝）
+     quick 模式：--files 显式文件清单 + --verified（用户已明确验证通过）
   5. 敏感文件不在待提交列表中
 
 提交范围（铁律）：只提交任务自身产物——
-  a. sentinel.changedFiles（任务的产品代码变更集）
-  b. 任务流程产物：deliverables/<taskId>.md、_archive/ 归档产物、specs/LESSONS.md
+  a. 标准流程：sentinel.changedFiles（任务的产品代码变更集）+ 任务流程产物
+     （deliverables/<taskId>.md、_archive/ 归档产物、specs/LESSONS.md）
+  b. quick 模式：--files 给出的精确文件清单（禁止全量/通配）
 工作区中非任务改动（其他在途任务、本地临时文件）一律留在工作区，
 暂存后出现白名单外文件立即 deny（fail-closed）。
 
 用法:
-    python git_commit_push.py --message "feat: xxx" --task-id FEAT-...
+    python .harness/scripts/git_commit_push.py --message "feat: xxx" --task-id FEAT-...
+    python .harness/scripts/git_commit_push.py --message "fix: xxx" --files <file1> <file2> --verified
+（quick 模式不要直接跑 git add/commit/push：未豁免的命令会进 Docker 沙箱并在 Windows 失败。）
 """
 
 from __future__ import annotations
@@ -25,10 +29,11 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
+import sys
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,14 +91,18 @@ def deny(reason: str) -> None:
     sys.exit(1)
 
 
-def preflight() -> str:
+def preflight(quick: bool, explicit: bool, verified: bool) -> str:
     """返回当前分支名；任何前置校验失败直接 deny。"""
-    if (ROOT / ".harness/sessions/quick-mode.flag").exists():
+    if quick and not explicit:
         deny(
             "quick 模式生效中：本脚本按 sentinel 任务白名单提交，与 quick 的"
-            "手动清单提交语义不匹配。请按 AGENTS.md quick 流程手动"
-            " git add <明确文件清单> 提交。"
+            "显式清单提交语义不匹配。请传 --files <明确文件清单> --verified "
+            "（不要直接跑 git add/commit/push：会进入 Docker 沙箱而失败）。"
         )
+    if quick and not verified:
+        deny("quick 模式提交需用户明确验证通过后加 --verified，禁止绕过人工验证。")
+    if explicit and not quick:
+        deny("--files 显式清单提交仅允许 quick 模式；标准流程走 sentinel.changedFiles 白名单。")
 
     r = run(["git", "rev-parse", "--is-inside-work-tree"])
     if r.returncode != 0:
@@ -146,8 +155,33 @@ def load_changed_files() -> list[str]:
     return [f.strip().replace("\\", "/").lstrip("/") for f in raw if f.strip()]
 
 
-def build_allow_rules(task_id: str) -> tuple[set, list[str]]:
+FORBIDDEN_EXPLICIT_PREFIXES = (".harness/", ".opencode/", "key/")
+
+
+def explicit_allow_rules(files: list[str]) -> tuple[set, list[str]]:
+    """quick 模式显式清单：精确路径、禁止全量/通配与框架文件。"""
+    if not files:
+        deny("--files 不能为空：quick 模式必须给出明确文件清单。")
+    exact: set[str] = set()
+    for raw in files:
+        f = raw.strip().replace("\\", "/").lstrip("/")
+        if (
+            not f
+            or f.startswith("-")
+            or any(c in f for c in "*?")
+            or ".." in f.split("/")
+            or f.startswith(FORBIDDEN_EXPLICIT_PREFIXES)
+            or f in ("opencode.json", "AGENTS.md")
+        ):
+            deny(f"非法文件清单项（仅允许明确业务文件路径，禁止全量/通配/框架文件）: {raw}")
+        exact.add(f)
+    return exact, []
+
+
+def build_allow_rules(task_id: str, explicit_files: list[str] | None = None) -> tuple[set, list[str]]:
     """返回 (精确文件白名单, 前缀白名单)。流程产物按需存在才入清单。"""
+    if explicit_files is not None:
+        return explicit_allow_rules(explicit_files)
     exact = set(load_changed_files())
     for sub in ("features", "bugfixes"):
         p = ROOT / f".harness/deliverables/{sub}/{task_id}.md"
@@ -209,9 +243,10 @@ def check_secrets(files: list[str]) -> None:
                 deny(f"待提交文件中包含疑似敏感文件: {f}（匹配 {pat}）。")
 
 
-def commit_and_push(message: str, task_id: str) -> None:
-    exact, prefixes = build_allow_rules(task_id)
+def commit_and_push(message: str, task_id: str, explicit_files: list[str] | None = None) -> None:
+    exact, prefixes = build_allow_rules(task_id, explicit_files)
     files = stage_and_verify(exact, prefixes)
+    scope = "显式清单" if explicit_files is not None else "任务变更集+流程产物"
     if not files:
         print("[SKIP] 白名单范围内无变更，无需 commit。")
     else:
@@ -219,7 +254,7 @@ def commit_and_push(message: str, task_id: str) -> None:
         r = run(["git", "commit", "-m", f"{message} [{task_id}]"])
         if r.returncode != 0:
             deny(f"git commit 失败:\n{r.stderr}")
-        print(f"[OK] 已提交 {len(files)} 个文件（范围=任务变更集+流程产物）。")
+        print(f"[OK] 已提交 {len(files)} 个文件（范围={scope}）。")
 
     leftovers = uncommitted_leftovers()
     if leftovers:
@@ -254,12 +289,20 @@ def mark_pushed(task_id: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--message", required=True)
-    ap.add_argument("--task-id", required=True)
+    ap.add_argument("--task-id", default="", help="标准流程必填；quick 模式可省略")
+    ap.add_argument("--files", nargs="+", default=None, help="quick 模式显式文件清单（禁止全量/通配）")
+    ap.add_argument("--verified", action="store_true", help="用户已明确验证通过（quick 模式必需）")
     args = ap.parse_args()
 
-    branch = preflight()
+    quick = (ROOT / ".harness/sessions/quick-mode.flag").exists()
+    if not args.task_id:
+        if not quick:
+            deny("标准流程必须提供 --task-id。")
+        args.task_id = "QUICK-" + datetime.now().strftime("%Y%m%d-%H%M%S")
+
+    branch = preflight(quick, args.files is not None, args.verified)
     print(f"[INFO] 当前分支: {branch}")
-    commit_and_push(args.message, args.task_id)
+    commit_and_push(args.message, args.task_id, args.files)
     mark_pushed(args.task_id)
     print(f"[PASS] commit + push 完成: {args.task_id}")
     return 0

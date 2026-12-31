@@ -99,7 +99,7 @@ gradle :app:assembleRelease
   2. 用户确认后执行 `python .harness/scripts/quick_mode.py --on --confirm --note "<原因>"`（不带 `--confirm` 脚本会拒绝）；
   3. 期间主会话可直接编辑 `app/**`（opencode pre-tool-gate 识别 flag 放行；其他 IDE 本来无钩子），不建需求文档、不跑 review/test/build/plan 门禁；
   4. 改完运行 `python .harness/scripts/quick_mode.py --preview`：自动 `build_debug.py` 栈感知打包 + `deploy_gate.py --env debug` 部署，供用户人工验证；
-  5. **用户明确验证通过前禁止 commit/push**；用户验过并回复通过后，**由 Agent 执行提交**（用户无需手敲 git）：按明确文件清单 `git add <具体文件>` → commit → push（禁止全量 add；quick 无任务上下文，不要用 `git_commit_push.py`，其 sentinel 白名单校验会拒绝）；
+  5. **用户明确验证通过前禁止 commit/push**；用户验过并回复通过后，**由 Agent 执行提交**（用户无需手敲 git）：执行 `python .harness/scripts/git_commit_push.py --message "<type>: <说明>" --files <明确文件清单> --verified`（quick 模式走的显式清单而非 sentinel 白名单；**不要直接跑裸 `git add`/`commit`/`push`**——未豁免命令会进 Docker 沙箱，在 Windows 无 docker 模块时返回 9009）；
   6. 收尾时（提交完成或放弃任务）**由 Agent 执行** `python .harness/scripts/quick_mode.py --off` 复位——IDE 不会自动重置，也无需用户手动敲命令。flag 无 TTL：中断后保留（不入库不脏工作区），恢复后可继续；若 Agent 漏掉，下次开工 `--status` 会看到残留，须先与用户确认延续或复位，绝不允许让后续任务悄悄绕开 harness。
 - quick 模式只跳过流程，不跳过安全红线：敏感文件/密钥不入库、保护分支不直推、commit 只含明确列出的文件。
 

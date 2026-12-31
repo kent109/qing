@@ -177,9 +177,10 @@ def cmd_preview() -> int:
     _log("preview", quick_id + " " + ",".join(files))
     print("[PASS] 打包与 debug 部署完成（未提交）。")
     print("现在：请人工验证；用户明确验证通过前禁止 commit/push。")
-    print("验证通过后由 Agent 执行：按明确文件清单 git add -> commit -> push"
-          "（禁止全量 add，不要用 git_commit_push.py），随后运行 quick_mode.py --off 复位；"
-          "用户放弃则由 Agent 直接 --off 复位。")
+    print("验证通过后由 Agent 执行：python .harness/scripts/git_commit_push.py"
+          ' --message "<type>: <说明>" --files <明确文件清单> --verified'
+          "（禁止全量 add / 裸 git add/commit/push——未豁免命令会进 Docker 沙箱失败），"
+          "随后运行 quick_mode.py --off 复位；用户放弃则由 Agent 直接 --off 复位。")
     return 0
 
 
